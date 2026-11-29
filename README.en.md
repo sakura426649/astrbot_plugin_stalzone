@@ -7,7 +7,7 @@
 Auction · Emissions · Players · Clans · Items · Candidates · Season Pass
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.17.0-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.17.1-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -34,7 +34,7 @@ Real-time data comes from the official API. Credentials stay in AstrBot configur
 | Player | Tactical dossier, faction emblem, clan, PvP estimate and full stats; the region badge is centered and no online inference is made |
 | Clan | Search by name, parenthesized tag, tag field or UUID; tags of any length, case-insensitive; clan list |
 | Item | 2,636 entries (2,367 from the official EXBO database plus 269 legacy supplements), 1,359 detail records, 828 bundled official common icons plus an optional 2,621-icon extension pack |
-| Artifact appraisal | `/sz 估价` estimates artifact prices from recent sales and active buyouts: official 200-row history merged with the first page of the quality-specific SC CORE archive; min/max/median, P25/P75, current lowest active buyout, `+0`–`+15` level breakdown, quality split and a fair-buy line; artifacts only |
+| Artifact appraisal | `/sz 估价` estimates artifact prices from recent sales and active buyouts: if the official 200-row history has fewer than 10 matching quality/level samples, it merges the first page of the quality-specific SC CORE archive; min/max/median, P25/P75, current lowest active buyout, `+0`–`+15` level breakdown, quality split and a fair-buy line; artifacts only |
 | Price watch | `/sz 关注` alerts on artifact buyouts/auctions; a buyout hit alerts then cancels the task, an auction hit only alerts; absolute/relative thresholds and price caps; own entries pinned in the session list. The official API only exposes listings 10 minutes after creation, so alerts trail the in-game market by at least 10 minutes plus up to one polling interval |
 | Candidates | Two-column cards with index, quality-colored name, ID/category and icon; top 20 only; alias/rename ambiguity continues through the same candidate flow |
 | Name management | Admin-only alias add/list/remove and display-name rename; aliases are additive, old names are preserved as aliases, collisions are checked globally |
@@ -206,7 +206,7 @@ The official history endpoint returns at most **200 records per request**. The p
 
 - Without a level it shows a `+0` to `+15` overview; `+15` (or `15`) narrows to that level.
 - Quality accepts `白/绿/蓝/粉/红/金`; omitting it mixes all qualities and the card says so.
-- Official history is capped at 200 rows; the plugin also reads the first page of the SC CORE quality-specific archive (the same source as `/sz 拍卖历史 <artifact> <quality> 1`) and merges it after deduplicating by sale time + price + amount. When the archive has no extra rows, it uses the official 200 only and the card states the source.
+- Official history is capped at 200 rows. Only when that official quality/level sample has fewer than 10 rows does the plugin read the first page of the SC CORE quality-specific archive (the same source as `/sz 拍卖历史 <artifact> <quality> 1`) and merge it after deduplicating by sale time + price + amount. When the official sample is already sufficient, no third-party request is made. If the archive has no extra rows, it uses the official 200 only and the card states the source.
 - Stats use the last 7 days of sales; if fewer than 5 samples exist it falls back to 30 days and marks the sample as small.
 - The card shows median, min, max, P25/P75, current lowest active buyout, active count, a fair-buy line and a bargain line.
 - The range bar marks min/max, median and the current buyout; a buyout below median is highlighted green.

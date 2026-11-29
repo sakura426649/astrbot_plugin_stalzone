@@ -327,7 +327,7 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-PLUGIN_VERSION = "1.17.0"
+PLUGIN_VERSION = "1.17.1"
 ARSENAL_CACHE_VERSION = 7
 PLUGIN_NAME = "astrbot_plugin_stalzone"
 PLUGIN_REPO = "sakura426649/astrbot_plugin_stalzone"
@@ -578,6 +578,46 @@ def _history_amount_value(value: Any) -> int:
         return max(1, int(value or 1))
     except (TypeError, ValueError):
         return 1
+
+
+APPRAISAL_SC_MERGE_THRESHOLD = 10
+
+
+def _history_entry_level(entry: dict[str, Any]) -> int:
+    additional = entry.get("additional")
+    if not isinstance(additional, dict):
+        return 0
+    for key in ("ptn", "level", "upgradeLevel", "upgrade_level", "itemLevel"):
+        try:
+            number = int(additional.get(key) or 0)
+        except (TypeError, ValueError):
+            continue
+        if number > 0:
+            return number
+    return 0
+
+
+def _appraisal_official_sample_count(
+    payload: Any, quality: int | None, level: int | None
+) -> int:
+    if not isinstance(payload, dict):
+        return 0
+    entries = payload.get("prices")
+    if not isinstance(entries, list):
+        return 0
+    count = 0
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        if quality is not None and auction_quality_of(entry) != quality:
+            continue
+        if level is not None and _history_entry_level(entry) != level:
+            continue
+        price = _history_price_value(entry.get("price"))
+        if price is None or price <= 0:
+            continue
+        count += 1
+    return count
 
 
 def _merge_appraisal_history_entries(
@@ -7738,10 +7778,12 @@ class StalzonePlugin(Star):
         sc_enabled = bool(self._cfg("sc_core_fallback", True)) and (
             quality_filter is not None
         )
-        sc_payload = self._cache_get(sc_key) if sc_enabled else None
+        sc_payload = None
         history_error: Exception | None = None
         lots_error: Exception | None = None
         sc_error: Exception | None = None
+        sc_attempted = False
+        sc_skipped = False
 
         async with self._make_client() as client:
             async def fetch_history() -> dict[str, Any]:
@@ -7750,17 +7792,9 @@ class StalzonePlugin(Star):
             async def fetch_lots() -> dict[str, Any]:
                 return await client.get_auction_lots(item_id, limit=200)
 
-            async def fetch_sc() -> dict[str, Any] | None:
-                return await self._fetch_sc_core_history_page(
-                    item_id, region, 1, quality_filter
-                )
-
             results = await asyncio.gather(
                 fetch_history() if history_payload is None else _noop(),
                 fetch_lots() if lots_payload is None else _noop(),
-                fetch_sc()
-                if sc_enabled and sc_payload is None
-                else _noop(),
                 return_exceptions=True,
             )
         if history_payload is None:
@@ -7775,13 +7809,28 @@ class StalzonePlugin(Star):
             elif isinstance(results[1], dict):
                 lots_payload = results[1]
                 self._cache_set(lots_key, lots_payload, 20.0)
-        if sc_enabled:
+
+        official_sample_count = _appraisal_official_sample_count(
+            history_payload, quality_filter, level_filter
+        )
+        sc_needed = (
+            sc_enabled
+            and official_sample_count < APPRAISAL_SC_MERGE_THRESHOLD
+        )
+        if sc_needed:
+            sc_attempted = True
+            sc_payload = self._cache_get(sc_key)
             if sc_payload is None:
-                if isinstance(results[2], Exception):
-                    sc_error = results[2]
-                elif isinstance(results[2], dict):
-                    sc_payload = results[2]
+                try:
+                    sc_payload = await self._fetch_sc_core_history_page(
+                        item_id, region, 1, quality_filter
+                    )
+                except Exception as exc:
+                    sc_error = exc
+                if isinstance(sc_payload, dict):
                     self._cache_set(sc_key, sc_payload, 60.0)
+        elif sc_enabled:
+            sc_skipped = True
 
         official_prices = (
             list(history_payload.get("prices") or [])
@@ -7857,7 +7906,14 @@ class StalzonePlugin(Star):
             level_filter=level_filter,
         )
         notes = list(view.get("notes") or [])
-        if sc_enabled:
+        if sc_skipped:
+            notes.insert(
+                0,
+                f"官方该品质/等级样本 {official_sample_count} 条，"
+                f"已达合并阈值 {APPRAISAL_SC_MERGE_THRESHOLD}，"
+                "未调用第三方存档。",
+            )
+        elif sc_attempted:
             if sc_error is not None:
                 notes.insert(
                     0,

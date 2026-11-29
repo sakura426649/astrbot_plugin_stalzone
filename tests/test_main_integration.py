@@ -487,6 +487,50 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
             )
         )
 
+    async def test_appraisal_skips_sc_when_official_sample_is_enough(self):
+        prices = [
+            {
+                "amount": 1,
+                "price": 7000 + index,
+                "time": f"2026-11-{1 + index // 10:02d}T{index % 10:02d}:00:00Z",
+                "additional": {"qlt": 4, "ptn": 15},
+            }
+            for index in range(12)
+        ]
+
+        class EnoughHistoryClient(FakeClient):
+            region = "eu"
+
+            async def get_auction_history(self, item_id, limit=20, offset=0):
+                return {"total": len(prices), "prices": prices}
+
+            async def get_auction_lots(self, item_id, limit=50):
+                return {"total": 0, "lots": []}
+
+        plugin = self.make_plugin()
+        plugin.config["sc_core_fallback"] = True
+        plugin._make_client = lambda: EnoughHistoryClient()  # type: ignore[assignment]
+        sc_calls = []
+
+        async def fake_sc_history(item_id, region, page, quality=None):
+            sc_calls.append((item_id, page, quality))
+            return {"total": 1, "prices": []}
+
+        plugin._fetch_sc_core_history_page = fake_sc_history  # type: ignore[assignment]
+        result = await plugin._handle_appraisal(
+            "原子 红 +15", event=FakeEvent("/sz 估价 原子 红 +15")
+        )
+        self.assertIsInstance(result, main_module.PluginReply)
+        self.assertEqual(sc_calls, [])
+        view = result.appraisal_view
+        self.assertIsNotNone(view)
+        self.assertTrue(
+            any(
+                "已达合并阈值" in note and "未调用第三方存档" in note
+                for note in view["notes"]
+            )
+        )
+
     async def test_appraisal_candidates_use_candidate_card(self):
         plugin = self.make_plugin()
         candidates = [

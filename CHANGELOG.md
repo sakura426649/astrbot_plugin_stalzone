@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.17.1 - 2026-11-29
+
+### Changed
+
+- Artifact appraisal now calls the SC CORE archive only when the official quality/level sample has fewer than 10 rows. Sufficient samples skip the third-party request, and the card note states the official count and threshold; insufficient samples still merge and deduplicate the archive page.
+
 ## 1.17.0 - 2026-11-29
 
 ### Changed
