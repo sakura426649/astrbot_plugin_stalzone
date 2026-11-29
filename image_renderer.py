@@ -3534,9 +3534,12 @@ def render_watch_alert_card(
     )
     price_text = f"{int(view.get('price') or 0):,}"
     target_text = f"≤ {int(view.get('target') or 0):,}"
+    has_auction_buyout = (
+        bool(view.get("buyout")) and view.get("kind") == "auction"
+    )
     # Keep the price and target the same size (the user explicitly asked for
-    # that), but shrink both together before they collide with the divider or
-    # the optional buyout column.
+    # that).  The auction buyout is shown below the current auction price, so
+    # it must not steal horizontal room from the target column.
     price_room = 420 - 26 - 14
     target_room = (width - margin - 24) - (margin + 450) - 14
     font_size = 44
@@ -3551,26 +3554,30 @@ def render_watch_alert_card(
     price_font = ImageFont.truetype(str(font_file), font_size)
     value_font = ImageFont.truetype(str(font_file), font_size)
     draw.text((margin + 26, hero_y + 46), price_text, font=price_font, fill=accent)
-    draw.text((margin + 26, hero_y + 116), "卢布", font=chip_font, fill=muted)
     draw.line((margin + 420, hero_y + 24, margin + 420, hero_y + 136), fill="#33465A", width=1)
     draw.text((margin + 450, hero_y + 22), "目标价", font=price_label_font, fill=muted)
-    draw.text((margin + 450, hero_y + 50), target_text, font=value_font, fill=blue)
+    draw.text(
+        (margin + 450, hero_y + 50),
+        target_text,
+        font=value_font,
+        fill=blue,
+    )
     draw.text((margin + 450, hero_y + 116), str(view.get("remaining") or ""), font=chip_font, fill="#C6D3E2")
-    if view.get("buyout") and view.get("kind") == "auction":
+    if has_auction_buyout:
         draw.text(
-            (width - margin - 24, hero_y + 24),
-            "当前买断",
-            font=price_label_font,
+            (margin + 26, hero_y + 104),
+            "买断",
+            font=chip_font,
             fill=muted,
-            anchor="ra",
         )
         draw.text(
-            (width - margin - 24, hero_y + 50),
-            f"{int(view['buyout']):,}",
-            font=value_font,
+            (margin + 66, hero_y + 101),
+            f"{int(view['buyout']):,} 卢布",
+            font=note_font,
             fill="#C6D3E2",
-            anchor="ra",
         )
+    else:
+        draw.text((margin + 26, hero_y + 116), "卢布", font=chip_font, fill=muted)
 
     note_y = hero_y + 188
     draw.text((margin, note_y), "提醒详情 / DETAILS", font=chip_font, fill=accent)

@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.16.1 - 2026-11-29
+
+### Fixed
+
+- Auction price-watch alerts no longer overlap the target price and current buyout price. The buyout price now sits below the current auction price, keeping the target price at full size.
+
 ## 1.16.0 - 2026-11-29
 
 ### Added

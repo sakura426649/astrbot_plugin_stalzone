@@ -587,6 +587,23 @@ def _watch_alert() -> Path | None:
     return render_watch_alert_card(alert)
 
 
+def _watch_alert_auction() -> Path | None:
+    item = {"id": "wg53", "zh": "原子", "en": "Atom"}
+    match = {
+        "kind": "auction",
+        "buyout": 1500000,
+        "current": 900000,
+        "quality": 4,
+        "level": 15,
+        "amount": 1,
+        "remaining": "剩 2 小时",
+    }
+    alert = build_watch_alert_view(
+        item, {}, match, region="eu", target=1000000, now=NOW
+    )
+    return render_watch_alert_card(alert)
+
+
 def _watch_list() -> Path | None:
     view = {
         "region": "EU",
@@ -685,6 +702,7 @@ CASES: dict[str, Callable[[], Path | None]] = {
     "watch_action": _watch_action,
     "watch_created": _watch_created,
     "watch_alert": _watch_alert,
+    "watch_alert_auction": _watch_alert_auction,
     "watch_list": _watch_list,
     "item": _item,
     "help": _help,
