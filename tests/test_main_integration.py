@@ -361,6 +361,132 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("马莲", missing)
         self.assertNotIn("金＋0", missing)
 
+    async def test_appraisal_merges_sc_core_history_and_deduplicates(self):
+        class AppraisalClient(FakeClient):
+            region = "eu"
+
+            async def get_auction_history(self, item_id, limit=20, offset=0):
+                return {
+                    "total": 3,
+                    "prices": [
+                        {"amount": 1, "price": 7000, "time": "2026-11-10T00:00:00Z", "additional": {"qlt": 4, "ptn": 15}},
+                        {"amount": 1, "price": 8200, "time": "2026-11-09T00:00:00Z", "additional": {"qlt": 4, "ptn": 15}},
+                        {"amount": 1, "price": 4000, "time": "2026-11-08T00:00:00Z", "additional": {"qlt": 4, "ptn": 10}},
+                    ],
+                }
+
+            async def get_auction_lots(self, item_id, limit=50):
+                return {"total": 0, "lots": []}
+
+        plugin = self.make_plugin()
+        plugin.config["sc_core_fallback"] = True
+        plugin._make_client = lambda: AppraisalClient()  # type: ignore[assignment]
+
+        async def fake_sc_history(item_id, region, page, quality=None):
+            self.assertEqual(item_id, "wg53")
+            self.assertEqual(page, 1)
+            self.assertEqual(quality, 4)
+            return {
+                "total": 2,
+                "prices": [
+                    {"amount": 1, "price": 7000, "time": "2026-11-10T00:00:00.000Z", "additional": {"qlt": 4, "ptn": 15}},
+                    {"amount": 1, "price": 7500, "time": "2026-11-07T00:00:00Z", "additional": {"qlt": 4, "ptn": 15}},
+                ],
+            }
+
+        plugin._fetch_sc_core_history_page = fake_sc_history  # type: ignore[assignment]
+        result = await plugin._handle_appraisal(
+            "原子 红 +15", event=FakeEvent("/sz 估价 原子 红 +15")
+        )
+        self.assertIsInstance(result, main_module.PluginReply)
+        view = result.appraisal_view
+        self.assertIsNotNone(view)
+        self.assertEqual(view["sample_count"], 3)
+        self.assertTrue(
+            any("已合并第三方存档 1 条额外成交" in note for note in view["notes"])
+        )
+
+    def test_merge_appraisal_history_entries_deduplicates(self):
+        official = [
+            {
+                "time": "2026-11-11T06:00:00Z",
+                "price": 10000,
+                "amount": 1,
+                "additional": {"qlt": 4, "ptn": 15},
+            },
+            {
+                "time": "2026-11-11T05:00:00Z",
+                "price": 9000,
+                "amount": 1,
+                "additional": {"qlt": 4, "ptn": 15},
+            },
+        ]
+        extra = [
+            {
+                "time": "2026-11-11T06:00:00.000Z",
+                "price": "10,000",
+                "amount": 1,
+            },
+            {
+                "time": "2026-11-11T04:00:00Z",
+                "price": 9500,
+                "amount": 1,
+                "additional": {"qlt": 4, "ptn": 15},
+            },
+        ]
+        merged, added = main_module._merge_appraisal_history_entries(
+            official, extra
+        )
+        self.assertEqual(len(merged), 3)
+        self.assertEqual(added, 1)
+        self.assertEqual(merged[0]["price"], 10000)
+        self.assertEqual(
+            merged[0]["additional"], {"qlt": 4, "ptn": 15}
+        )
+        self.assertEqual(merged[-1]["price"], 9500)
+
+    async def test_appraisal_uses_sc_core_when_official_history_fails(self):
+        class FailingHistoryClient(FakeClient):
+            region = "eu"
+
+            async def get_auction_history(self, item_id, limit=20, offset=0):
+                raise RuntimeError("official history unavailable")
+
+            async def get_auction_lots(self, item_id, limit=50):
+                return {"total": 0, "lots": []}
+
+        plugin = self.make_plugin()
+        plugin.config["sc_core_fallback"] = True
+        plugin._make_client = lambda: FailingHistoryClient()  # type: ignore[assignment]
+
+        async def fake_sc_history(item_id, region, page, quality=None):
+            return {
+                "total": 1,
+                "prices": [
+                    {
+                        "amount": 1,
+                        "price": 7300,
+                        "time": "2026-11-10T00:00:00Z",
+                        "additional": {"qlt": 4, "ptn": 15},
+                    }
+                ],
+            }
+
+        plugin._fetch_sc_core_history_page = fake_sc_history  # type: ignore[assignment]
+        result = await plugin._handle_appraisal(
+            "原子 红 +15", event=FakeEvent("/sz 估价 原子 红 +15")
+        )
+        self.assertIsInstance(result, main_module.PluginReply)
+        view = result.appraisal_view
+        self.assertIsNotNone(view)
+        self.assertEqual(view["sample_count"], 1)
+        self.assertTrue(
+            any(
+                "官方成交历史暂时不可用，本次使用第三方存档成交" in note
+                for note in view["notes"]
+            )
+        )
+
     async def test_appraisal_candidates_use_candidate_card(self):
         plugin = self.make_plugin()
         candidates = [

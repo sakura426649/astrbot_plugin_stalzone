@@ -2516,7 +2516,7 @@ def format_appraisal_text(view: dict[str, Any] | None) -> str:
                 "暂无成交和在售记录",
             ],
             [("说明", ["该神器/等级目前没有可用的成交或买断在售数据。"])],
-            "数据来自官方 API｜价格为卢布｜估价仅供参考",
+            "官方 API + SC CORE 存档（如有）｜价格为卢布｜估价仅供参考",
         )
     stats = view.get("stats") or {}
     active = view.get("active") or {}
@@ -2600,7 +2600,7 @@ def format_appraisal_text(view: dict[str, Any] | None) -> str:
         "STALZONE · 神器估价",
         subtitle,
         sections,
-        "数据来自官方 API｜价格为卢布｜估价仅供参考，不构成交易建议",
+        "官方 API + SC CORE 存档（如有）｜价格为卢布｜估价仅供参考，不构成交易建议",
         limit=5000,
     )
 

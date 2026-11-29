@@ -2783,7 +2783,7 @@ def render_appraisal_card(
     )
     draw.text(
         (margin, height - footer_h + 18),
-        "数据来自官方 API｜价格为卢布｜买断价可能已被抢购｜估价仅供参考",
+        "官方 API + SC CORE 存档（如有）｜价格为卢布｜买断价可能已被抢购｜估价仅供参考",
         font=note_font,
         fill="#7F92A8",
     )

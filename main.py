@@ -327,7 +327,7 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-PLUGIN_VERSION = "1.16.1"
+PLUGIN_VERSION = "1.17.0"
 ARSENAL_CACHE_VERSION = 7
 PLUGIN_NAME = "astrbot_plugin_stalzone"
 PLUGIN_REPO = "sakura426649/astrbot_plugin_stalzone"
@@ -557,6 +557,85 @@ def _version_key(value: str) -> tuple[int, ...]:
 async def _noop() -> None:
     """Placeholder for a cached appraisal request that should not run again."""
     return None
+
+
+def _history_price_value(value: Any) -> int | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return int(value)
+    text = str(value or "").strip().replace(",", "").replace(" ", "")
+    if not text:
+        return None
+    try:
+        return int(float(text))
+    except (TypeError, ValueError):
+        return None
+
+
+def _history_amount_value(value: Any) -> int:
+    try:
+        return max(1, int(value or 1))
+    except (TypeError, ValueError):
+        return 1
+
+
+def _merge_appraisal_history_entries(
+    official: Any, extra: Any
+) -> tuple[list[dict[str, Any]], int]:
+    """Merge official and third-party history rows, dropping duplicates.
+
+    The third-party archive is expected to overlap the official 200-row
+    window, so the key is the normalized sale timestamp plus raw price and
+    amount.  Official rows win; missing ``additional`` fields are filled from
+    the third-party copy.
+    """
+    merged: list[dict[str, Any]] = []
+    by_key: dict[tuple[Any, ...], dict[str, Any]] = {}
+    extra_added = 0
+
+    def add(entries: Any, from_extra: bool) -> None:
+        nonlocal extra_added
+        if not isinstance(entries, list):
+            return
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            timestamp = parse_auction_time(entry.get("time"))
+            price = _history_price_value(entry.get("price"))
+            amount = _history_amount_value(entry.get("amount"))
+            if timestamp is None or price is None:
+                merged.append(dict(entry))
+                if from_extra:
+                    extra_added += 1
+                continue
+            key = (int(timestamp.timestamp()), price, amount)
+            existing = by_key.get(key)
+            if existing is not None:
+                extra_additional = entry.get("additional")
+                if isinstance(extra_additional, dict):
+                    combined = dict(extra_additional)
+                    existing_additional = existing.get("additional")
+                    if isinstance(existing_additional, dict):
+                        combined.update(existing_additional)
+                    existing["additional"] = combined
+                continue
+            copy = dict(entry)
+            by_key[key] = copy
+            merged.append(copy)
+            if from_extra:
+                extra_added += 1
+
+    add(official, False)
+    add(extra, True)
+    merged.sort(
+        key=lambda entry: (
+            parse_auction_time(entry.get("time"))
+            or datetime.min.replace(tzinfo=timezone.utc)
+        ),
+        reverse=True,
+    )
+    return merged, extra_added
 
 
 def _github_url_candidates(url: str) -> list[str]:
@@ -7653,10 +7732,16 @@ class StalzonePlugin(Star):
         region = self._region()
         history_key = f"appraisal-history:{region}:{item_id}"
         lots_key = f"appraisal-lots:{region}:{item_id}"
+        sc_key = f"appraisal-sc:{region}:{item_id}:{quality_filter}"
         history_payload = self._cache_get(history_key)
         lots_payload = self._cache_get(lots_key)
+        sc_enabled = bool(self._cfg("sc_core_fallback", True)) and (
+            quality_filter is not None
+        )
+        sc_payload = self._cache_get(sc_key) if sc_enabled else None
         history_error: Exception | None = None
         lots_error: Exception | None = None
+        sc_error: Exception | None = None
 
         async with self._make_client() as client:
             async def fetch_history() -> dict[str, Any]:
@@ -7665,9 +7750,17 @@ class StalzonePlugin(Star):
             async def fetch_lots() -> dict[str, Any]:
                 return await client.get_auction_lots(item_id, limit=200)
 
+            async def fetch_sc() -> dict[str, Any] | None:
+                return await self._fetch_sc_core_history_page(
+                    item_id, region, 1, quality_filter
+                )
+
             results = await asyncio.gather(
                 fetch_history() if history_payload is None else _noop(),
                 fetch_lots() if lots_payload is None else _noop(),
+                fetch_sc()
+                if sc_enabled and sc_payload is None
+                else _noop(),
                 return_exceptions=True,
             )
         if history_payload is None:
@@ -7682,6 +7775,37 @@ class StalzonePlugin(Star):
             elif isinstance(results[1], dict):
                 lots_payload = results[1]
                 self._cache_set(lots_key, lots_payload, 20.0)
+        if sc_enabled:
+            if sc_payload is None:
+                if isinstance(results[2], Exception):
+                    sc_error = results[2]
+                elif isinstance(results[2], dict):
+                    sc_payload = results[2]
+                    self._cache_set(sc_key, sc_payload, 60.0)
+
+        official_prices = (
+            list(history_payload.get("prices") or [])
+            if isinstance(history_payload, dict)
+            else []
+        )
+        sc_prices = (
+            list(sc_payload.get("prices") or [])
+            if isinstance(sc_payload, dict)
+            else []
+        )
+        merged_prices, extra_added = _merge_appraisal_history_entries(
+            official_prices, sc_prices
+        )
+        if merged_prices:
+            source = "official"
+            if extra_added:
+                source = "official+sc_core" if official_prices else "sc_core"
+            history_payload = {
+                **(history_payload if isinstance(history_payload, dict) else {}),
+                "prices": merged_prices,
+                "total": len(merged_prices),
+                "source": source,
+            }
 
         if history_error is not None:
             logger.warning(
@@ -7695,7 +7819,17 @@ class StalzonePlugin(Star):
                 item_id,
                 lots_error,
             )
-        if history_error is not None and lots_error is not None:
+        if sc_error is not None:
+            logger.warning(
+                "STALZONE appraisal SC CORE history failed for %s: %s",
+                item_id,
+                sc_error,
+            )
+        if (
+            history_error is not None
+            and lots_error is not None
+            and not merged_prices
+        ):
             return PluginReply(
                 "估价服务暂时不可用，请稍后重试。",
                 notice_view={
@@ -7723,8 +7857,35 @@ class StalzonePlugin(Star):
             level_filter=level_filter,
         )
         notes = list(view.get("notes") or [])
+        if sc_enabled:
+            if sc_error is not None:
+                notes.insert(
+                    0,
+                    "第三方存档暂不可用，本次仅按官方最近 200 条统计。",
+                )
+            elif extra_added:
+                notes.insert(
+                    0,
+                    f"已合并第三方存档 {extra_added} 条额外成交（与官方去重）。",
+                )
+            elif sc_prices:
+                notes.insert(
+                    0,
+                    "第三方存档成交与官方记录重复，已去重。",
+                )
+            else:
+                notes.insert(
+                    0,
+                    "第三方存档暂无额外成交，本次按官方最近 200 条统计。",
+                )
         if history_error is not None:
-            notes.insert(0, "成交历史暂时不可用，本次只参考当前在售。")
+            if merged_prices:
+                notes.insert(
+                    0,
+                    "官方成交历史暂时不可用，本次使用第三方存档成交。",
+                )
+            else:
+                notes.insert(0, "成交历史暂时不可用，本次只参考当前在售。")
         if lots_error is not None:
             notes.insert(0, "在售数据暂时不可用，本次只参考历史成交。")
         view["notes"] = notes

@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.17.0 - 2026-11-29
+
+### Changed
+
+- Artifact appraisal now merges the first quality-specific SC CORE archive page with the official 200-row history, deduplicating by sale time, price and amount. If the archive is unavailable or has no extra rows, the official sample is used and the card notes the result.
+
 ## 1.16.1 - 2026-11-29
 
 ### Fixed
