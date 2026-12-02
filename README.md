@@ -502,6 +502,7 @@ astrbot_plugin_stalzone/
 ├── item_details.json        # 1,359 件物品属性/描述
 ├── item_icons/              # 859 个内置常用图标（市场包按分类打包 836 个）
 ├── translations/zh_items.json  # 官方物品库的中文名 overlay
+├── roadmap.json             # 赛季活动时间轴数据（/sz 千里眼）
 ├── balance_history.py       # 官方平衡公告索引
 ├── season_pass.py           # 通行证计算
 ├── pda_format.py            # PDA §颜色/渐变解析
