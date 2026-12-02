@@ -3732,7 +3732,7 @@ def format_balance_history(
     result = result if isinstance(result, dict) else {}
     rows = result.get("rows") or []
     patches = result.get("patches") or []
-    footer = "数据源：官方 Steam Patch Notes / 公告（2023-2026）｜箭头为旧→新"
+    footer = "数据源：官方 Steam Patch Notes / 公告 + EXBO 官方物品库数值差异｜箭头为旧→新"
     if not rows and not patches:
         return _card(
             "STALZONE · 平衡调整",
@@ -4207,6 +4207,7 @@ def format_help(region: str, *, demo: bool = False) -> str:
         "/sz 风暴订阅 [取消|状态] — 订阅下一场风暴，到来时在当前群聊 @ 或在私聊提醒（一次性）",
         "/sz player / 玩家 <角色名/UUID> [EU/RU/NA/SEA/NEA] — 查看角色资料、战队与区服",
         "/sz item / 物品 <中文名/英文名/ID> [品质] [类型] — 查看物品属性、描述、名称索引和别名",
+        "/sz 图标 / 图像 / icon / 图例 <中文名/英文名/ID> [品质] [类型] — 只返回一张物品图标",
         "/sz 起别名 <物品名/ID> <别名> — 为物品添加可搜索别名（仅管理员；只增不替换）",
         "/sz 改名 / 重命名 <物品名/ID> <新名称> — 修改显示名称，旧名自动保留为别名（仅管理员）",
         "/sz 别名列表 <物品名/ID> — 查看显示名称、英文名、ID、内置别名和自定义别名",

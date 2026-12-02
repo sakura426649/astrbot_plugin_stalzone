@@ -33,12 +33,12 @@ Real-time data comes from the official API. Credentials stay in AstrBot configur
 | Platform support | Queries and image replies work on OneBot (`aiocqhttp`) and QQ Official Bot (`qq_official` / `qq_official_webhook`); automatic storm alerts are OneBot-only |
 | Player | Tactical dossier, faction emblem, clan, PvP estimate and full stats; the region badge is centered and no online inference is made |
 | Clan | Search by name, parenthesized tag, tag field or UUID; tags of any length, case-insensitive; clan list |
-| Item | 2,636 entries (2,367 from the official EXBO database plus 269 legacy supplements), 1,359 detail records, 828 bundled official common icons plus an optional 2,621-icon extension pack |
+| Item | 2,674 entries (2,406 from the official EXBO database plus 268 legacy supplements), 1,359 detail records, 828 bundled official common icons plus an optional 2,621-icon extension pack; `/sz 图标` returns just the icon image |
 | Artifact appraisal | `/sz 估价` estimates artifact prices from recent sales and active buyouts: if the official 200-row history has fewer than 10 matching quality/level samples, it merges the first page of the quality-specific SC CORE archive; min/max/median, P25/P75, current lowest active buyout, `+0`–`+15` level breakdown, quality split and a fair-buy line; artifacts only |
 | Price watch | `/sz 关注` alerts on artifact buyouts/auctions; a buyout hit alerts then cancels the task, an auction hit only alerts; absolute/relative thresholds and price caps; own entries pinned in the session list. The official API only exposes listings 10 minutes after creation, so alerts trail the in-game market by at least 10 minutes plus up to one polling interval |
 | Candidates | Two-column cards with index, quality-colored name, ID/category and icon; top 20 only; alias/rename ambiguity continues through the same candidate flow |
 | Name management | Admin-only alias add/list/remove and display-name rename; aliases are additive, old names are preserved as aliases, collisions are checked globally |
-| Balance | 168 official patch notes from 2023–2026, extracted per item |
+| Balance | 171 official patch notes from 2023–2026 plus the 2026-12-02 official item-database stat diff, extracted per item |
 | Season Pass | Local XP/level prediction aligned to the Wednesday 12:00 reset; groups final levels by overload mode, today’s task completion, and dynamic current-week ranges. Reward chains show `15 tier (3 levels) + 45 tier (5 levels)`; claimed tiers are greyed out with a checkmark and are not added again |
 | Not found | A query-specific card repeats the name/ID and region, with a short correction hint |
 
@@ -78,6 +78,7 @@ Real-time data comes from the official API. Credentials stay in AstrBot configur
 | `/sz 风暴订阅 [cancel/status]` | One-shot subscription to the next storm (group mention, private DM) |
 | `/sz player <name/UUID> [region]` | Public profile, clan, PvP estimate and optional Lunar data |
 | `/sz item <name/ID> [quality] [category]` | Item stats, description, category and icon, including the name-index aliases |
+| `/sz 图标 / 图像 / icon / 图例 <name/ID> [quality] [category]` | Same lookup and filters as the item command, but returns only the item icon image |
 | `/sz candidate <number>` | Replay the previous query with a candidate; also continues a pending alias/rename action |
 | `/sz alias <item/ID> <alias>` | Add a searchable alias (admin; additive only) |
 | `/sz rename <item/ID> <new name>` | Change display name and keep the old name as an alias (admin) |
@@ -163,7 +164,7 @@ The automatic card shares the doomsday emission style but leads with "风暴已�
 
 - Item IDs, English/Russian names, quality colors, categories and icons come from the **official [EXBO item database](https://github.com/EXBO-Studio/stalzone-database)**, which updates with game releases. Item stats/descriptions are supplemented from the STALZONE Wiki.
 - Item Chinese names come from the **community-maintained `zh.lang`** file, not an official localization. The game has no official Chinese support; translations may lag behind new items. They are maintained in `translations/zh_items.json` for source releases; players can override any name locally in `item_name_overrides.json`.
-- Balance history comes from official Steam announcements.
+- Balance history comes from official Steam announcements and the official item-database stat diff.
 - Lunar and SC CORE are third-party sources and are labeled in output.
 - PvP score is an estimate based on the public StalzoneHQ formula, not an official score.
 - UserAuth-only endpoints (character list, friends, clan members) are intentionally not implemented.

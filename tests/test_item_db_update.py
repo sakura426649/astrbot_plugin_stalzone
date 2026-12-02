@@ -142,6 +142,31 @@ class ItemDBUpdateTests(unittest.TestCase):
         self.assertEqual(merged["items"][0]["zh_source"], "fallback")
         self.assertEqual(stats["untranslated"], ["ak"])
 
+    def test_superseded_pioneer_supplemental_is_dropped(self):
+        existing = {
+            "items": [
+                {
+                    "id": "rz6ZNaDw",
+                    "en": 'Wide range detector "PIONEER-3"',
+                    "zh": '宽频探测器 "先锋-3"',
+                    "zh_source": "exact",
+                    "cat": "device",
+                },
+                {
+                    "id": "keep",
+                    "en": "Keep",
+                    "zh": "保留",
+                    "zh_source": "exact",
+                    "cat": "device",
+                },
+            ]
+        }
+        merged, _stats = build_merged_index(existing, {}, {})
+        ids = {item["id"] for item in merged["items"]}
+        self.assertNotIn("rz6ZNaDw", ids)
+        self.assertIn("keep", ids)
+        self.assertEqual(merged["supplemental_count"], 1)
+
     def test_extract_full_icons_and_coverage(self):
         with tempfile.TemporaryDirectory() as raw:
             root = Path(raw)

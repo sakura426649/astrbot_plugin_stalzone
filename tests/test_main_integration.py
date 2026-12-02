@@ -1805,10 +1805,10 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
 
         plugin = self.make_plugin()
         plugin._make_client = lambda: RecordingClient()  # type: ignore[assignment]
-        result = await plugin._handle_auction("rz6znadw")
+        result = await plugin._handle_auction("G69G")
         self.assertIsInstance(result, PluginReply)
         self.assertTrue(RecordingClient.calls)
-        self.assertTrue(all(item_id == "rz6ZNaDw" for item_id in RecordingClient.calls))
+        self.assertTrue(all(item_id == "g69g" for item_id in RecordingClient.calls))
 
     async def test_non_marketable_auction_item_is_friendly(self):
         from api_client import BadRequestError
@@ -1824,18 +1824,23 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
 
         plugin = self.make_plugin()
         plugin._make_client = lambda: RejectingAuctionClient()  # type: ignore[assignment]
-        direct = await plugin._handle_auction("rz6znadw")
+
+        async def no_lunar(_item_id, _region, limit=200):
+            return None
+
+        plugin._fetch_lunar_auction_history = no_lunar  # type: ignore[assignment]
+        direct = await plugin._handle_auction("G69G")
         self.assertIsInstance(direct, PluginReply)
         self.assertIsNotNone(direct.auction_view)
         self.assertIn("暂不支持拍卖查询", direct.text)
         self.assertTrue(direct.auction_view["unsupported"])
 
-        item = plugin.item_index.get("rz6ZNaDw")
+        item = plugin.item_index.get("g69g")
         self.assertIsNotNone(item)
         event = FakeEvent("/sz 候选 1")
         plugin._pending_choices[plugin._choice_scope(event)] = PendingChoice(
             kind="auction",
-            query="rz6znadw",
+            query="G69G",
             candidates=[item],
             created=time.monotonic(),
         )
@@ -2088,6 +2093,35 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
         text = await collect(self.make_plugin(), "/sz item 寒冰")
         self.assertIn("寒冰 / Chilly", text)
         self.assertIn("ljn2", text)
+
+    async def test_icon_command_returns_icon_only(self):
+        plugin = self.make_plugin()
+        result = await plugin._handle_icon("寒冰")
+        self.assertIsInstance(result, main_module.PluginReply)
+        self.assertEqual(result.sub, "icon")
+        self.assertIn("ljn2", str(result.icon_url))
+        self.assertIn("图标", result.text)
+        image = await plugin._render_image("", "icon", result.icon_url)
+        self.assertIsNotNone(image)
+        self.assertTrue(image.is_file())
+        usage = await collect(plugin, "/sz 图标")
+        self.assertIn("用法：/sz 图标", usage)
+        filtered = await plugin._handle_icon("AAC 蜜獾 红 突击步枪")
+        self.assertIsInstance(filtered, main_module.PluginReply)
+        self.assertEqual(filtered.sub, "icon")
+
+        class ImageEvent(FakeEvent):
+            @staticmethod
+            def image_result(path):
+                return ("image", str(path))
+
+        emitted = [
+            item
+            async for item in plugin.sz(ImageEvent("/sz 图标 寒冰"))
+        ]
+        self.assertEqual(len(emitted), 1)
+        self.assertEqual(emitted[0][0], "image")
+        self.assertTrue(str(emitted[0][1]).endswith("ljn2.png"))
 
     async def test_arsenal_command_uses_snapshot(self):
         plugin = self.make_plugin()

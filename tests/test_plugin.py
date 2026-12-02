@@ -2031,6 +2031,27 @@ class BalanceHistoryTests(unittest.TestCase):
         )
         self.assertIn("45.1 → 44.6", text)
 
+    def test_december_patch_stat_changes_are_queryable(self):
+        result = self.history.search(["PKP Pecheneg", "Worn PKP"])
+        dates = {patch["date"] for patch in result["patches"]}
+        self.assertIn("2026-12-02", dates)
+        text = "\n".join(
+            change
+            for patch in result["patches"]
+            for change in patch["changes"]
+        )
+        self.assertIn("45.5→45.7", text)
+        self.assertIn("40→40.2", text)
+
+        smg = self.history.search(["SMG Nut"])
+        smg_text = "\n".join(
+            change
+            for patch in smg["patches"]
+            for change in patch["changes"]
+        )
+        self.assertIn("48.7→46.2", smg_text)
+        self.assertIn("29→27.5", smg_text)
+
     def test_artifact_history(self):
         result = self.history.search(["Polyhedron"], artifact=True)
         self.assertTrue(result["patches"])
@@ -2417,6 +2438,10 @@ class ParserTests(unittest.TestCase):
             "/sz 角色 Sakura": ("player", "Sakura"),
             "/sz profile Sakura": ("player", "Sakura"),
             "/sz 物品 寒冰": ("item", "寒冰"),
+            "/sz 图标 寒冰": ("icon", "寒冰"),
+            "/sz 图像 寒冰": ("icon", "寒冰"),
+            "/sz icon 寒冰": ("icon", "寒冰"),
+            "/sz 图例 寒冰": ("icon", "寒冰"),
             "/sz 起别名 原子 小原子": ("alias_add", "原子 小原子"),
             "/sz 改名 原子 玻尔原子": ("item_rename", "原子 玻尔原子"),
             "/sz 重命名 原子 玻尔原子": ("item_rename", "原子 玻尔原子"),
@@ -2629,6 +2654,28 @@ class ItemIndexTests(unittest.TestCase):
             self.assertTrue(
                 (PLUGIN_ROOT / "item_icons" / f"{item_id}.png").is_file()
             )
+
+    def test_2026_12_02_new_items_are_translated(self):
+        self.assertEqual(len(self.index.items), 2674)
+        for query, item_id in (
+            ("鹰眼瞄具", "vjp97"),
+            ("钢制卡扣握把", "y3p73"),
+            ("SAC-2宽频探测器", "151q"),
+            ("凝固汽油弹", "0rw6d"),
+            ("齐亚帕犀牛", "969vq"),
+            ("冷酷算计", "p6r05"),
+            ("看守者之刀", "7l569"),
+            ("貂外骨骼部件", "vn5g7"),
+            ("雪怪", "6wl06"),
+        ):
+            item, matches = self.index.resolve(query)
+            self.assertIsNotNone(item, query)
+            self.assertEqual(item["id"], item_id)
+        pioneer, matches = self.index.resolve('宽频探测器 "先锋-3"')
+        self.assertIsNotNone(pioneer)
+        self.assertEqual(pioneer["id"], "g69g")
+        self.assertEqual(len(matches), 1)
+        self.assertIsNone(self.index.get("rz6ZNaDw"))
 
     def test_alias_add_rename_and_persistence(self):
         import json

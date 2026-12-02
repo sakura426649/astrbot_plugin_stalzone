@@ -185,6 +185,10 @@ def _matches_category(item: dict[str, Any], category: str) -> bool:
     return current == category or current.startswith(f"{category}/")
 
 
+# Old supplemental IDs that an official item has superseded. They are hidden
+# even if a runtime index still contains them from a previous sync.
+_SUPERSEDED_ITEM_IDS = frozenset({"rz6ZNaDw"})
+
 _ITEM_EXTRA_ALIASES = {
     # The official English name is "Elbrus Short Range Detector"; players
     # commonly call it 厄尔布鲁士探测器 after the Russian name.
@@ -376,6 +380,8 @@ class ItemIndex:
             if not isinstance(raw, dict) or not raw.get("id"):
                 continue
             item_id = str(raw.get("id"))
+            if item_id in _SUPERSEDED_ITEM_IDS:
+                continue
             item = {
                 "id": item_id,
                 "en": str(raw.get("en") or "").strip(),

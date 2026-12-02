@@ -822,6 +822,19 @@ USAGE = {
         "  /sz 物品 准镜 红 瞄具\n"
         "  /sz 物品 准镜 瞄具"
     ),
+    "icon": (
+        "用法：/sz 图标 <中文名/英文名/物品ID> [品质] [类型]\n"
+        "说明：按物品名/ID 查询，只返回一张物品图标；支持与物品相同的品质/类型筛选\n"
+        "参数：\n"
+        "  物品   必填，支持中文名、英文名或 ID\n"
+        "  品质   可选，白/绿/蓝/粉/红/金 或 常见/罕见/特殊/稀有/独特/传奇\n"
+        "  类型   可选，如 武器/瞄具/弹匣/护甲/神器/消耗品；筛选词顺序任意\n"
+        "示例：\n"
+        "  /sz 图标 寒冰\n"
+        "  /sz 图标 原子 红\n"
+        "  /sz 图标 准镜 红 瞄具\n"
+        "  /sz 图例 准镜 瞄具"
+    ),
     "alias_add": (
         "用法：/sz 起别名 <物品名/ID> <别名>\n"
         "说明：为物品添加可搜索别名；只追加不替换，可重复添加多个；仅管理员可用\n"
@@ -960,6 +973,7 @@ USAGE_META = {
     "watch_list": ("关注列表", "WATCH LIST", "#54D6A1"),
     "watch_cancel": ("取消关注", "WATCH CANCEL", "#FF7A5C"),
     "item": ("物品图鉴", "ITEM", "#FFD166"),
+    "icon": ("物品图标", "ICON", "#FFD166"),
     "player": ("玩家资料", "PLAYER", "#4EA8FF"),
     "clan": ("战队查询", "CLAN", "#FF6FB5"),
     "balance": ("调整历史", "BALANCE", "#FF9D5C"),
@@ -3776,6 +3790,8 @@ class StalzonePlugin(Star):
         watch_created_view: dict[str, Any] | None = None,
         watch_action_view: dict[str, Any] | None = None,
     ) -> Path | None:
+        if sub == "icon":
+            return await self._fetch_icon(icon_url)
         if self._render_mode() == "text" or sub not in IMAGE_COMMANDS:
             return None
         self._sync_render_config()
@@ -5186,6 +5202,8 @@ class StalzonePlugin(Star):
         if pending.kind == "item":
             result = await self._handle_item(selected, event=event)
             return self._with_render_sub(result, "item")
+        if pending.kind == "icon":
+            return await self._handle_icon(selected, event=event)
         if pending.kind == "balance":
             result = await self._handle_balance(selected, event=event)
             return self._with_render_sub(result, "balance")
@@ -6555,6 +6573,7 @@ class StalzonePlugin(Star):
             "appraisal",
             "player",
             "item",
+            "icon",
             "clan",
             "clans",
             "operations",
@@ -6655,6 +6674,11 @@ class StalzonePlugin(Star):
                 yield await self._usage_reply(event, "item")
                 return
             coro = self._handle_item(arg, event=event)
+        elif sub == "icon":
+            if not arg:
+                yield await self._usage_reply(event, "icon")
+                return
+            coro = self._handle_icon(arg, event=event)
         elif sub == "alias_add":
             if not arg:
                 yield await self._usage_reply(event, "alias_add")
@@ -8042,6 +8066,57 @@ class StalzonePlugin(Star):
                 profile_view=view,
                 sub="player",
             )
+
+    async def _handle_icon(
+        self, query: str, *, event: Any = None
+    ) -> str | PluginReply:
+        if not self.item_index.ready:
+            return "物品索引未加载，请联系管理员更新 item_index.json。"
+        base_query, quality_filter, category_filter = (
+            self.item_index.parse_filters(query)
+        )
+        item, matches = await asyncio.to_thread(
+            self.item_index.resolve,
+            base_query,
+            quality=quality_filter,
+            category=category_filter,
+        )
+        if item:
+            icon_url = str(item.get("icon") or "").strip()
+            fallback = (
+                f"{display_name(item)} 图标加载失败，请稍后重试。"
+                if icon_url
+                else f"{display_name(item)} 暂无图标。"
+            )
+            return PluginReply(fallback, icon_url=icon_url, sub="icon")
+        if matches:
+            candidates = [self._decorate(candidate) for candidate in matches]
+            self._remember_choice(event, "icon", query, candidates)
+            text = format_item_candidates(query, candidates)
+            if len(candidates) <= 1:
+                return text
+            return PluginReply(
+                text,
+                candidate_view=build_item_candidate_view(query, candidates),
+                sub="candidates",
+            )
+        if quality_filter is not None or category_filter:
+            filters = []
+            if quality_filter is not None:
+                short = QUALITY_NAMES.get(quality_filter, ("", ""))[1]
+                filters.append(f"品质 {short}")
+            if category_filter:
+                filters.append(f"类型 {category_label(category_filter)}")
+            return self._not_found(
+                "item",
+                query,
+                region="全服",
+                note=(
+                    f"没有符合{'、'.join(filters)}筛选的物品；"
+                    "可去掉筛选词后重试。"
+                ),
+            )
+        return self._not_found("item", query, region="全服")
 
     async def _handle_item(
         self, query: str, *, event: Any = None

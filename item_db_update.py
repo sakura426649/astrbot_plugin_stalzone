@@ -23,6 +23,7 @@ OFFICIAL_RAW_BASE = f"https://raw.githubusercontent.com/{OFFICIAL_REPO}/main"
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 MAX_JSON_BYTES = 2 * 1024 * 1024
 MAX_ICON_BYTES = 8 * 1024 * 1024
+SUPERSEDED_SUPPLEMENTAL_IDS = frozenset({"rz6ZNaDw"})
 
 # Keep in sync with tools/sync_official_items.py.  Unknown categories fall
 # back to "other" so an old plugin can still search the item by name.
@@ -585,7 +586,7 @@ def build_merged_index(
             untranslated.append(item_id)
 
     for item_id in ordered_existing:
-        if item_id in official_items:
+        if item_id in official_items or item_id in SUPERSEDED_SUPPLEMENTAL_IDS:
             continue
         item, translated = _build_supplemental_item(
             item_id=item_id,

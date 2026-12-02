@@ -3,6 +3,15 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- Added `/sz 图标` / `/sz 图像` / `/sz icon` / `/sz 图例`: same item lookup and quality/category filters as `/sz 物品`, but returns only the item icon image. Ambiguous names use the normal candidate card and `sz 候选 <n>` continues with the icon command.
+- Synced the 2026-12-02 official EXBO item database snapshot (commit `0f7a83752809`): 39 new items, now translated to Chinese. The index is 2,674 entries (2,406 official + 268 supplements).
+- Removed the duplicate legacy PIONEER-3 supplemental entry; only the official `g69g` item remains.
+- Added the 2026-12-02 weapon balance changes extracted from the official item database: machine guns (M60E4, PKP Pecheneg, Worn PKP), pistols (CR-72, OTs-33 Pernach, FN Five-seveN, SIG Sauer P320, Inverter (A), SR-1-10), sniper rifles (VSS/VSS-M/VSK-94), SMG Nut and TOZ-34 Sawed-Off. Artifact entries showed no numeric balance changes in this snapshot.
+
 ## 1.17.1 - 2026-11-29
 
 ### Changed
