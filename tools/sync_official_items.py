@@ -388,7 +388,7 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     output = {
-        "generated_at": dt.date.today().isoformat(),
+        "generated_at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
         "source": (
             "EXBO-Studio/stalzone-database (official items/icons) + "
             "community-maintained Chinese overlay (unofficial)"

@@ -973,12 +973,15 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
             bundled = base / "bundled_item_index.json"
             runtime = base / "item_index.json"
 
-            def write(path, stamp, item_id):
+            def write(path, stamp, item_id, source=None):
+                item = {"id": item_id, "en": item_id, "zh": item_id}
+                if source:
+                    item["source"] = source
                 path.write_text(
                     json.dumps(
                         {
                             "generated_at": stamp,
-                            "items": [{"id": item_id, "en": item_id, "zh": item_id}],
+                            "items": [item],
                         }
                     ),
                     encoding="utf-8",
@@ -1006,6 +1009,49 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
             write(backup, "2026-12-04", "backup-new")
             plugin._ensure_runtime_item_index(base, bundled_path=bundled)
             self.assertIn('"backup-new"', runtime.read_text(encoding="utf-8"))
+
+            # Same calendar day must still compare full timestamps, otherwise
+            # a later package build cannot refresh an older runtime copy.
+            write(runtime, "2026-12-02T10:00:00+08:00", "runtime-10")
+            write(bundled, "2026-12-02T12:00:00+08:00", "bundle-12")
+            plugin._ensure_runtime_item_index(base, bundled_path=bundled)
+            self.assertIn('"bundle-12"', runtime.read_text(encoding="utf-8"))
+
+            # A later package refresh must not discard official items that a
+            # runtime /sz 检查 discovered after the previous package build.
+            write(
+                runtime,
+                "2026-12-02T11:00:00+08:00",
+                "runtime-official",
+                source="official",
+            )
+            write(
+                bundled,
+                "2026-12-02T12:00:00+08:00",
+                "bundle-12",
+                source="official",
+            )
+            plugin._ensure_runtime_item_index(base, bundled_path=bundled)
+            payload = json.loads(runtime.read_text(encoding="utf-8"))
+            ids = {item["id"] for item in payload["items"]}
+            self.assertEqual(ids, {"bundle-12", "runtime-official"})
+            self.assertEqual(payload["count"], 2)
+            self.assertEqual(payload["official_count"], 2)
+
+    def test_runtime_icons_override_bundled_icons(self):
+        plugin = self.make_plugin()
+        first, second = plugin._local_icon_paths("ljn2")
+        self.assertEqual(first, plugin._cache_dir() / "item_icons" / "ljn2.png")
+        self.assertEqual(second, Path(main_module.__file__).with_name("item_icons") / "ljn2.png")
+
+        icon_dir = plugin._cache_dir() / "item_icons"
+        icon_dir.mkdir(parents=True, exist_ok=True)
+        (icon_dir / "runtime-only-icon.png").write_bytes(b"png")
+        light, missing, _note = plugin._choose_update_asset(
+            {"items": [{"id": "runtime-only-icon", "cat": "weapon/rifle"}]}
+        )
+        self.assertFalse(light)
+        self.assertEqual(missing, 0)
 
     async def test_item_db_check_acknowledges_and_sends_result(self):
         class AdminEvent(FakeEvent):

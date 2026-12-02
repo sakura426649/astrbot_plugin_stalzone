@@ -2040,8 +2040,8 @@ class BalanceHistoryTests(unittest.TestCase):
             for patch in result["patches"]
             for change in patch["changes"]
         )
-        self.assertIn("45.5→45.7", text)
-        self.assertIn("40→40.2", text)
+        self.assertIn("45.5 → 45.7", text)
+        self.assertIn("40 → 40.2", text)
 
         smg = self.history.search(["SMG Nut"])
         smg_text = "\n".join(
@@ -2049,8 +2049,32 @@ class BalanceHistoryTests(unittest.TestCase):
             for patch in smg["patches"]
             for change in patch["changes"]
         )
-        self.assertIn("48.7→46.2", smg_text)
-        self.assertIn("29→27.5", smg_text)
+        self.assertIn("48.7 → 46.2", smg_text)
+        self.assertIn("29 → 27.5", smg_text)
+
+        armor = self.history.search(["Albatross Scout"])
+        armor_text = "\n".join(
+            change
+            for patch in armor["patches"]
+            for change in patch["changes"]
+        )
+        self.assertIn("12%→6%", armor_text)
+
+        snail = self.history.search(["Snail"], artifact=True)
+        snail_text = "\n".join(
+            change
+            for patch in snail["patches"]
+            for change in patch["changes"]
+        )
+        self.assertIn("Recoil: -2.2%", snail_text)
+
+        hunter = self.history.search(["Hunter"])
+        hunter_text = "\n".join(
+            change
+            for patch in hunter["patches"]
+            for change in patch["changes"]
+        )
+        self.assertIn("2.727", hunter_text)
 
     def test_artifact_history(self):
         result = self.history.search(["Polyhedron"], artifact=True)
@@ -2658,15 +2682,15 @@ class ItemIndexTests(unittest.TestCase):
     def test_2026_12_02_new_items_are_translated(self):
         self.assertEqual(len(self.index.items), 2674)
         for query, item_id in (
-            ("鹰眼瞄具", "vjp97"),
-            ("钢制卡扣握把", "y3p73"),
+            ("鹰眼镜", "vjp97"),
+            ("钢爪握把", "y3p73"),
             ("SAC-2宽频探测器", "151q"),
-            ("凝固汽油弹", "0rw6d"),
+            ("凝固汽油", "0rw6d"),
             ("齐亚帕犀牛", "969vq"),
-            ("冷酷算计", "p6r05"),
+            ("冷酷演算", "p6r05"),
             ("看守者之刀", "7l569"),
-            ("貂外骨骼部件", "vn5g7"),
-            ("雪怪", "6wl06"),
+            ("貂外骨骼装甲部件", "vn5g7"),
+            ("雪人", "6wl06"),
         ):
             item, matches = self.index.resolve(query)
             self.assertIsNotNone(item, query)
@@ -2676,6 +2700,55 @@ class ItemIndexTests(unittest.TestCase):
         self.assertEqual(pioneer["id"], "g69g")
         self.assertEqual(len(matches), 1)
         self.assertIsNone(self.index.get("rz6ZNaDw"))
+
+    def test_superseded_item_user_aliases_follow_official_item(self):
+        import json
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            index_path = root / "item_index.json"
+            overrides_path = root / "item_name_overrides.json"
+            aliases_path = root / "item_aliases.json"
+            index_path.write_text(
+                json.dumps(
+                    {
+                        "generated_at": "2026-12-02",
+                        "items": [
+                            {
+                                "id": "g69g",
+                                "en": 'Wide range detector "PIONEER-3"',
+                                "zh": '宽频探测器 "先锋-3"',
+                                "cat": "device",
+                            },
+                            {
+                                "id": "rz6ZNaDw",
+                                "en": "PIONEER-3",
+                                "zh": '宽频探测器 "先锋-3"',
+                                "cat": "device",
+                            },
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            overrides_path.write_text(
+                json.dumps({"rz6ZNaDw": "我的先锋"}), encoding="utf-8"
+            )
+            aliases_path.write_text(
+                json.dumps({"rz6ZNaDw": ["先锋别名"]}), encoding="utf-8"
+            )
+            index = ItemIndex(
+                index_path,
+                overrides_path=overrides_path,
+                aliases_path=aliases_path,
+                details_path=root / "item_details.json",
+            )
+            self.assertIsNone(index.get("rz6ZNaDw"))
+            self.assertEqual(index.get("g69g")["zh"], "我的先锋")
+            item, _matches = index.resolve("先锋别名")
+            self.assertIsNotNone(item)
+            self.assertEqual(item["id"], "g69g")
 
     def test_alias_add_rename_and_persistence(self):
         import json

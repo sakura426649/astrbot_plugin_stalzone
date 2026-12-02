@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import re
 import zipfile
-from datetime import date
+from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -608,7 +608,7 @@ def build_merged_index(
             updated_item_ids.append(item_id)
     updated_item_ids.sort()
     result = {
-        "generated_at": date.today().isoformat(),
+        "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         "source": (
             "EXBO-Studio/stalzone-database (official items/icons) + "
             "community-maintained Chinese overlay (unofficial)"

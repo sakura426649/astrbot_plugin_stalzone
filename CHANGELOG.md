@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.19.0 - 2026-12-02
 
 ### Added
 
@@ -11,6 +11,14 @@ The project follows [Semantic Versioning](https://semver.org/).
 - Removed the duplicate legacy PIONEER-3 supplemental entry; only the official `g69g` item remains.
 - Updated Chinese item names from the new-season `zh.lang` (44 changed entries, including new-season weapons and styles).
 - Added the full 2026-12-02 patch notes to balance history: armor movement/running-speed split, 10 mm ammunition rework, pistol/sniper/machine-gun changes, backpack, artifacts and anomalous modules.
+- Added the 39 new official icons to the full icon pack, and the 9 new common-category icons to the bundled marketplace set (836 common / 2,660 full).
+
+### Fixed
+
+- A newer bundled item index now merges runtime-only official items discovered by `/sz 检查` instead of replacing the runtime index.
+- Icons downloaded by `/sz 检查` now take precedence over bundled icons, so a package update cannot visually roll an official icon back.
+- Custom names and aliases attached to the superseded `rz6ZNaDw` PIONEER-3 entry now migrate to the official `g69g` item.
+- Balance-history extraction no longer skips the next item when two adjacent patch-note headers are queried together.
 
 ## 1.18.1 - 2026-12-02
 

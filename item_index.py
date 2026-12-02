@@ -186,8 +186,9 @@ def _matches_category(item: dict[str, Any], category: str) -> bool:
 
 
 # Old supplemental IDs that an official item has superseded. They are hidden
-# even if a runtime index still contains them from a previous sync.
-_SUPERSEDED_ITEM_IDS = frozenset({"rz6ZNaDw"})
+# even if a runtime index still contains them from a previous sync.  Custom
+# names/aliases attached to the old ID are migrated to the official item.
+_SUPERSEDED_ITEM_IDS = {"rz6ZNaDw": "g69g"}
 
 _ITEM_EXTRA_ALIASES = {
     # The official English name is "Elbrus Short Range Detector"; players
@@ -380,8 +381,18 @@ class ItemIndex:
         if not isinstance(raw_items, list):
             return
         overrides = self._load_overrides()
-        self._name_overrides = dict(overrides)
         self._alias_overrides = self._load_alias_overrides()
+        for old_id, new_id in _SUPERSEDED_ITEM_IDS.items():
+            if old_id in overrides and new_id not in overrides:
+                overrides[new_id] = overrides[old_id]
+            inherited = self._alias_overrides.pop(old_id, [])
+            if inherited:
+                merged = list(self._alias_overrides.get(new_id, []))
+                for alias in inherited:
+                    if alias not in merged:
+                        merged.append(alias)
+                self._alias_overrides[new_id] = merged
+        self._name_overrides = dict(overrides)
         for raw in raw_items:
             if not isinstance(raw, dict) or not raw.get("id"):
                 continue

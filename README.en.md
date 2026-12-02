@@ -7,7 +7,7 @@
 Auction · Emissions · Players · Clans · Items · Candidates · Season Pass
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.18.1-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.19.0-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -33,12 +33,12 @@ Real-time data comes from the official API. Credentials stay in AstrBot configur
 | Platform support | Queries and image replies work on OneBot (`aiocqhttp`) and QQ Official Bot (`qq_official` / `qq_official_webhook`); automatic storm alerts are OneBot-only |
 | Player | Tactical dossier, faction emblem, clan, PvP estimate and full stats; the region badge is centered and no online inference is made |
 | Clan | Search by name, parenthesized tag, tag field or UUID; tags of any length, case-insensitive; clan list |
-| Item | 2,674 entries (2,406 from the official EXBO database plus 268 legacy supplements), 1,359 detail records, 828 bundled official common icons plus an optional 2,621-icon extension pack; `/sz 图标` returns just the icon image |
+| Item | 2,674 entries (2,406 from the official EXBO database plus 268 legacy supplements), 1,359 detail records, 836 bundled official common icons plus an optional 2,660-icon extension pack; `/sz 图标` returns just the icon image |
 | Artifact appraisal | `/sz 估价` estimates artifact prices from recent sales and active buyouts: if the official 200-row history has fewer than 10 matching quality/level samples, it merges the first page of the quality-specific SC CORE archive; min/max/median, P25/P75, current lowest active buyout, `+0`–`+15` level breakdown, quality split and a fair-buy line; artifacts only |
 | Price watch | `/sz 关注` alerts on artifact buyouts/auctions; a buyout hit alerts then cancels the task, an auction hit only alerts; absolute/relative thresholds and price caps; own entries pinned in the session list. The official API only exposes listings 10 minutes after creation, so alerts trail the in-game market by at least 10 minutes plus up to one polling interval |
 | Candidates | Two-column cards with index, quality-colored name, ID/category and icon; top 20 only; alias/rename ambiguity continues through the same candidate flow |
 | Name management | Admin-only alias add/list/remove and display-name rename; aliases are additive, old names are preserved as aliases, collisions are checked globally |
-| Balance | 171 official patch notes from 2023–2026 plus the 2026-12-02 official item-database stat diff, extracted per item |
+| Balance | 172 official patch notes from 2023–2026 plus the full 2026-12-02 patch (armor, 10 mm ammo, weapons, artifacts, modules), extracted per item |
 | Season Pass | Local XP/level prediction aligned to the Wednesday 12:00 reset; groups final levels by overload mode, today’s task completion, and dynamic current-week ranges. Reward chains show `15 tier (3 levels) + 45 tier (5 levels)`; claimed tiers are greyed out with a checkmark and are not added again |
 | Not found | A query-specific card repeats the name/ID and region, with a short correction hint |
 
@@ -51,8 +51,8 @@ Real-time data comes from the official API. Credentials stay in AstrBot configur
 ## Quick start
 
 1. Install the plugin in AstrBot:
-   - **GitHub users** download [`astrbot_plugin_stalzone_full.zip`](https://github.com/sakura426649/astrbot_plugin_stalzone/releases/latest/download/astrbot_plugin_stalzone_full.zip) (all 2,621 icons) and import it;
-   - **Marketplace users** use the small `astrbot_plugin_stalzone.zip` (under 16 MiB, 828 common icons).
+   - **GitHub users** download [`astrbot_plugin_stalzone_full.zip`](https://github.com/sakura426649/astrbot_plugin_stalzone/releases/latest/download/astrbot_plugin_stalzone_full.zip) (all 2,660 icons) and import it;
+   - **Marketplace users** use the small `astrbot_plugin_stalzone.zip` (under 16 MiB, 836 common icons).
 2. Get a `Client-Id` and `Client-Secret` from the [STALZONE API application page](https://eapi.stalzone.com/registration.html).
 3. Configure the credentials and set `region` to your server (`eu`, `ru`, `na` or `sea`).
 4. Reload/restart AstrBot and try:
@@ -166,6 +166,7 @@ The automatic card shares the doomsday emission style but leads with "风暴已�
 - Item Chinese names come from the **community-maintained `zh.lang`** file, not an official localization. The game has no official Chinese support; translations may lag behind new items. They are maintained in `translations/zh_items.json` for source releases; players can override any name locally in `item_name_overrides.json`.
 - Balance history comes from official Steam announcements and the official item-database stat diff.
 - Lunar and SC CORE are third-party sources and are labeled in output.
+- Local runtime data (`item_index.json`, `item_name_overrides.json`, `item_aliases.json`, price-watch/emission state, background crops/uploads, downloaded icons, `item_db_backups/` and `update_backups/`) lives in the plugin data directory and survives plugin updates. Files shipped in the package (`item_details.json`, `balance_history.json`, `translations/zh_items.json`, `arsenal_items.json`, `assets/`) are author-maintained and are replaced on update; do not edit them directly.
 - PvP score is an estimate based on the public StalzoneHQ formula, not an official score.
 - UserAuth-only endpoints (character list, friends, clan members) are intentionally not implemented.
 

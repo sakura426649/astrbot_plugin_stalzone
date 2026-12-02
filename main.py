@@ -327,7 +327,7 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-PLUGIN_VERSION = "1.18.1"
+PLUGIN_VERSION = "1.19.0"
 ARSENAL_CACHE_VERSION = 7
 PLUGIN_NAME = "astrbot_plugin_stalzone"
 PLUGIN_REPO = "sakura426649/astrbot_plugin_stalzone"
@@ -1357,6 +1357,65 @@ class StalzonePlugin(Star):
         except OSError:
             return 0.0, raw
 
+    def _merge_bundled_item_index(self, runtime: Path, bundled: Path) -> bool:
+        """Refresh a runtime index from the package without losing new items.
+
+        ``/sz 检查`` may have discovered official items that are newer than
+        the bundled snapshot.  When a later plugin build refreshes the
+        runtime index, keep those runtime-only official entries instead of
+        replacing the whole file.
+        """
+        runtime_payload = load_json(runtime, {})
+        bundled_payload = load_json(bundled, {})
+        if not isinstance(runtime_payload, dict) or not isinstance(
+            bundled_payload, dict
+        ):
+            return False
+        runtime_items = runtime_payload.get("items")
+        bundled_items = bundled_payload.get("items")
+        if not isinstance(runtime_items, list) or not isinstance(
+            bundled_items, list
+        ):
+            return False
+        bundled_ids = {
+            str(item.get("id"))
+            for item in bundled_items
+            if isinstance(item, dict) and item.get("id")
+        }
+        extras = [
+            item
+            for item in runtime_items
+            if isinstance(item, dict)
+            and item.get("id")
+            and str(item["id"]) not in bundled_ids
+            and str(item.get("source") or "") == "official"
+        ]
+        merged = dict(bundled_payload)
+        if extras:
+            merged["items"] = list(bundled_items) + extras
+            merged["count"] = len(merged["items"])
+            official_count = sum(
+                1
+                for item in merged["items"]
+                if isinstance(item, dict)
+                and str(item.get("source") or "") == "official"
+            )
+            merged["official_count"] = official_count
+            merged["supplemental_count"] = len(merged["items"]) - official_count
+        try:
+            write_json_atomic(runtime, merged)
+        except OSError:
+            logger.warning(
+                "STALZONE bundled item index merge failed", exc_info=True
+            )
+            return False
+        logger.info(
+            "STALZONE bundled item index is newer; refreshed runtime index "
+            "(kept %d runtime-only official item(s))",
+            len(extras),
+        )
+        return True
+
     def _ensure_runtime_item_index(
         self,
         data_dir: Path,
@@ -1381,10 +1440,11 @@ class StalzonePlugin(Star):
             bundled_stamp, _ = self._item_index_stamp(bundled)
             runtime_stamp, _ = self._item_index_stamp(runtime)
             if bundled_stamp > runtime_stamp:
-                shutil.copy2(bundled, runtime)
-                logger.info(
-                    "STALZONE bundled item index is newer; refreshed runtime index"
-                )
+                if not self._merge_bundled_item_index(runtime, bundled):
+                    shutil.copy2(bundled, runtime)
+                    logger.info(
+                        "STALZONE bundled item index is newer; refreshed runtime index"
+                    )
             return runtime
         candidates: list[Path] = []
         if bundled.is_file():
@@ -2672,9 +2732,10 @@ class StalzonePlugin(Star):
                 return path
         catalog_id = str(item.get("catalog_id") or "").strip()
         if catalog_id:
-            path = Path(__file__).with_name("item_icons") / f"{catalog_id}.png"
-            if path.is_file():
-                return path
+            for directory in self._item_db_icon_dirs():
+                path = directory / f"{catalog_id}.png"
+                if path.is_file():
+                    return path
         return None
 
     def _load_arsenal_cache(self) -> None:
@@ -3746,9 +3807,12 @@ class StalzonePlugin(Star):
             pass
 
     def _local_icon_paths(self, item_id: str) -> tuple[Path, Path]:
+        # Runtime icons downloaded by /sz 检查 live in the data directory and
+        # must win over the older bundled copy; otherwise an official icon
+        # update would appear to be rolled back by the plugin package.
         return (
-            Path(__file__).with_name("item_icons") / f"{item_id}.png",
             self._cache_dir() / "item_icons" / f"{item_id}.png",
+            Path(__file__).with_name("item_icons") / f"{item_id}.png",
         )
 
     async def _fetch_icon(self, url: str | None) -> Path | None:
@@ -5774,7 +5838,7 @@ class StalzonePlugin(Star):
         items = index_payload.get("items")
         if not isinstance(items, list):
             return True, 0, "新版图标清单格式异常，改用完整包"
-        icon_dir = Path(__file__).with_name("item_icons")
+        icon_dirs = self._item_db_icon_dirs()
         common_prefixes = (
             "weapon",
             "armor",
@@ -5798,7 +5862,10 @@ class StalzonePlugin(Star):
                 or not category.startswith(common_prefixes)
             ):
                 continue
-            if not (icon_dir / f"{item_id}.png").is_file():
+            if not any(
+                (directory / f"{item_id}.png").is_file()
+                for directory in icon_dirs
+            ):
                 missing += 1
         if missing:
             return (
@@ -5903,9 +5970,11 @@ class StalzonePlugin(Star):
             self._item_db_sync_task = None
 
     def _item_db_icon_dirs(self) -> list[Path]:
+        # Runtime icons first: /sz 检查 may have newer official artwork than
+        # the bundled common-icon set.
         return [
-            Path(__file__).resolve().parent / "item_icons",
             self._cache_dir() / "item_icons",
+            Path(__file__).resolve().parent / "item_icons",
         ]
 
     def _item_db_icon_status(self, coverage: dict[str, Any]) -> str:

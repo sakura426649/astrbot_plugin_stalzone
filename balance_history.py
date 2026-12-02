@@ -176,6 +176,10 @@ class BalanceHistory:
                 if cls._is_property_label(candidate):
                     continue
                 if cls._looks_like_header(candidate):
+                    # Let the next block start at this header; advancing past
+                    # it would skip the item entirely when several names are
+                    # queried together.
+                    cursor -= 1
                     break
                 if len(candidate) > 160 and not cls._looks_like_change(candidate):
                     break

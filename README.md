@@ -7,7 +7,7 @@
 拍卖 · 风暴 · 玩家 · 战队 · 物品 · 候选卡 · 通行证计算
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.18.1-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.19.0-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -78,7 +78,7 @@
 | **神器价格关注** | `/sz 关注` 按买断/竞拍价做低价提醒；买断命中提醒后自动取消，竞拍命中只提醒；支持绝对价、相对中位价和价格上限，关注列表自己的条目置顶。官方拍卖 API 只返回上架满 10 分钟的挂单，提醒会比游戏内晚约 10 分钟（再加最多一个轮询间隔） |
 | **候选卡** | 模糊匹配最多展示前 20 个，两列卡片显示序号、品质色名称、ID/类别和物品图标；`sz 候选 <序号>` 直接重放原查询；起别名/改名命中多个物品时也走候选续接 |
 | **名称管理** | `/sz 起别名`、`/sz 改名`、`/sz 别名列表`、`/sz 删除别名`：别名只增不替换，改名保留旧名为别名；全局冲突检查和原子写入，仅管理员可修改 |
-| **平衡调整** | 合并 171 份 2023–2026 官方补丁公告，并补充 2026-12-02 官方物品库数值差异；按物品列出全部改动，支持武器、神器与配件 |
+| **平衡调整** | 合并 172 份 2023–2026 官方补丁公告，并补充 2026-12-02 完整补丁（护甲、10mm 弹药、武器、神器与异常模块）；按物品列出全部改动 |
 | **通行证计算** | 本地计算每日/每周经验、超载与剩余天数；按“是否使用超载 → 今天任务是否做够 → 本周累计任务数区间”分块展示最终等级；奖励链显示 `15档(3级) + 45档(5级)`，已领取档位置灰打✓且不再加成，不请求游戏 API |
 | **指令说明** | 必须带参数的指令缺参时不再回一段易被 QQ 换行打乱的纯文本，而是发送同风格说明图：`<必填>` / `[可选]` 语法高亮、参数对齐表、权限条和可直接发送的示例；说明图按指令缓存 |
 | **查无结果** | 玩家/物品/拍卖/战队/调整未命中时发送提示图，重复查询名与区服，并给出修改建议 |
@@ -92,8 +92,8 @@
 ## 快速开始
 
 1. 安装本插件：
-   - **GitHub 用户**：从 [最新 Release](https://github.com/sakura426649/astrbot_plugin_stalzone/releases/latest) 下载 [`astrbot_plugin_stalzone_full.zip`](https://github.com/sakura426649/astrbot_plugin_stalzone/releases/latest/download/astrbot_plugin_stalzone_full.zip)（含全部 2,621 个图标），直接导入插件页；
-   - **插件市场用户**：使用市场内的小包 `astrbot_plugin_stalzone.zip`（16 MiB 内，828 个常用图标）。
+   - **GitHub 用户**：从 [最新 Release](https://github.com/sakura426649/astrbot_plugin_stalzone/releases/latest) 下载 [`astrbot_plugin_stalzone_full.zip`](https://github.com/sakura426649/astrbot_plugin_stalzone/releases/latest/download/astrbot_plugin_stalzone_full.zip)（含全部 2,660 个图标），直接导入插件页；
+   - **插件市场用户**：使用市场内的小包 `astrbot_plugin_stalzone.zip`（16 MiB 内，836 个常用图标）。
 2. 在 [STALZONE API 应用管理](https://eapi.stalzone.com/registration.html) 获取 `Client-Id` 与 `Client-Secret`。
 3. 进入插件配置，填写凭证，并把 `region` 设为你的群所在区服（EU 群填 `eu`）。
 4. 保存并重启/重载 AstrBot，在群里发送：
@@ -187,7 +187,7 @@
 
 页面使用 AstrBot 的独立插件视图能力；如果当前 AstrBot 版本没有插件页面入口，仍然可以用配置页上传背景和调整面板不透明度。
 
-候选列表为两列卡片，每行最多两个物品；行数按候选数量增长，最多展示最接近的前 20 个。基础包内置 828 个常用图标（武器/弹药/护甲/神器/容器/设备/背包），其余图标可安装完整扩展包；未安装时仍会尝试从 CDN 懒加载并缓存，源站没有图片的条目显示「暂无图标」而不是问号。
+候选列表为两列卡片，每行最多两个物品；行数按候选数量增长，最多展示最接近的前 20 个。基础包内置 836 个常用图标（武器/弹药/护甲/神器/容器/设备/背包），其余图标可安装完整扩展包；未安装时仍会尝试从 CDN 懒加载并缓存，源站没有图片的条目显示「暂无图标」而不是问号。
 
 ## AI 函数调用（LLM 工具）
 
@@ -415,9 +415,9 @@ pip install -r requirements.txt
 
 ### 图标扩展（可选）
 
-如果是从 GitHub 安装，直接下载 [`astrbot_plugin_stalzone_full.zip`](https://github.com/sakura426649/astrbot_plugin_stalzone/releases/latest/download/astrbot_plugin_stalzone_full.zip) 即可，已经包含全部 2,621 个图标。
+如果是从 GitHub 安装，直接下载 [`astrbot_plugin_stalzone_full.zip`](https://github.com/sakura426649/astrbot_plugin_stalzone/releases/latest/download/astrbot_plugin_stalzone_full.zip) 即可，已经包含全部 2,660 个图标。
 
-插件市场的小包只内置 **828 个常用物品图标**，避免超过市场的 16 MiB 限制。使用小包又想要完整图标时，可以从独立的 [`icons-full` 分支](https://github.com/sakura426649/astrbot_plugin_stalzone/tree/icons-full/item_icons) 下载：
+插件市场的小包只内置 **836 个常用物品图标**，避免超过市场的 16 MiB 限制。使用小包又想要完整图标时，可以从独立的 [`icons-full` 分支](https://github.com/sakura426649/astrbot_plugin_stalzone/tree/icons-full/item_icons) 下载：
 
 1. 打开 [`item_icons/` 文件夹](https://github.com/sakura426649/astrbot_plugin_stalzone/tree/icons-full/item_icons)，或直接下载 [icons-full 分支 ZIP](https://github.com/sakura426649/astrbot_plugin_stalzone/archive/refs/heads/icons-full.zip)；
 2. 解压后只取 `astrbot_plugin_stalzone-icons-full/item_icons/`；
@@ -431,7 +431,7 @@ data/plugin_data/astrbot_plugin_stalzone/item_icons/<物品ID>.png
 
 Windows 下同样放在 `AstrBot/data/plugin_data/astrbot_plugin_stalzone/item_icons/`。未安装完整图标时，缺失图标会尝试 CDN 懒加载；若仍无图会显示「暂无图标」。
 
-`icons-full` 分支包含完整图标和预览图；`master` 只保留 828 个常用图标，保证插件市场能从源码归档正常构建。
+`icons-full` 分支包含完整图标和预览图；`master` 只保留 836 个常用图标，保证插件市场能从源码归档正常构建。
 
 Linux 容器如果缺少中文字体，安装 Noto CJK：
 
@@ -466,11 +466,12 @@ pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
 ## 数据与缓存
 
 - **实时数据**：拍卖、风暴、玩家、战队、行动记录、区服全部来自官方 API，不写入知识库。
-- **静态数据**：物品索引、物品详情、常用图标和 2023–2026 平衡公告、2026-12-02 数值差异随插件打包；完整 2,621 图标保留在 GitHub 仓库 `item_icons/`，可按需手动安装，离线可查。
+- **静态数据**：物品索引、物品详情、常用图标和 2023–2026 平衡公告、2026-12-02 完整补丁随插件打包；完整 2,660 图标保留在 GitHub 仓库 `item_icons/`，可按需手动安装，离线可查。
 - **第三方数据**：Lunar 用于玩家资料 K/D/KDA 补充，并在官方拍卖历史为空/400 时提供成交缓存兜底（卡面标注「Lunar 第三方成交缓存」）；SC CORE 只用于官方历史翻页失效时的旧成交补全；两者都会在输出中标注来源。
 - **性能**：物品搜索使用别名缓存和模糊匹配预筛；搜索、图片渲染和 base64 编码在线程池执行；官方 API 复用同一个 `httpx.AsyncClient` 连接池。
 - **API 缓存、重试与并发**：普通拍卖在售/成交缓存 20 秒，风暴状态缓存 10 秒；429/5xx/超时最多重试 2 次并指数退避；同一时刻最多 6 个查询进入 API 处理；同一群默认 1 秒查询冷却。带日期的历史查询不缓存，保证翻页结果准确。
 - **缓存上限**：候选按群/会话保存 10 分钟，最多 200 个会话；SC CORE 物品键最多 4096 条；物品图标超过 30 天清理；临时卡片图超过 24 小时清理；帮助图只保留当前版本/区服/环境的一份。
+- **更新不会覆盖的本地数据**：运行时 `item_index.json`、`item_name_overrides.json`、`item_aliases.json`、`price_watch.json`、`emission_auto_state.json`、`background_crops.json`、上传背景、下载图标、`item_db_backups/` 和 `update_backups/` 都在插件数据目录；插件包内的 `item_details.json`、`balance_history.json`、`translations/zh_items.json`、`arsenal_items.json`、`assets/` 属于作者维护数据，升级会覆盖，请勿直接修改。
 
 > 实时价格和排行榜会随时变化，历史查询结果可能受官方 API 可查范围限制；以游戏内实际数据为准。
 
@@ -486,7 +487,7 @@ astrbot_plugin_stalzone/
 ├── item_index.py            # 中/英/俄物品名 → item_id
 ├── item_index.json          # 2,674 件物品索引（2,406 官方 + 268 补充）
 ├── item_details.json        # 1,359 件物品属性/描述
-├── item_icons/              # 850 个内置常用图标（市场包按分类打包 828 个）
+├── item_icons/              # 859 个内置常用图标（市场包按分类打包 836 个）
 ├── translations/zh_items.json  # 官方物品库的中文名 overlay
 ├── balance_history.py       # 官方平衡公告索引
 ├── season_pass.py           # 通行证计算
