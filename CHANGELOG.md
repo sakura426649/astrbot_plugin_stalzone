@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.18.0 - 2026-12-02
+
+### Added
+
+- Added `/sz 图标` / `/sz 图像` / `/sz icon` / `/sz 图例`: same item lookup and quality/category filters as `/sz 物品`, but returns only the item icon image. Ambiguous names use the normal candidate card and `sz 候选 <n>` continues with the icon command.
+
 ## 1.17.1 - 2026-11-29
 
 ### Changed

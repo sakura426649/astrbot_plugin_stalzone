@@ -7,7 +7,7 @@
 Auction · Emissions · Players · Clans · Items · Candidates · Season Pass
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.17.1-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.18.0-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -78,6 +78,7 @@ Real-time data comes from the official API. Credentials stay in AstrBot configur
 | `/sz 风暴订阅 [cancel/status]` | One-shot subscription to the next storm (group mention, private DM) |
 | `/sz player <name/UUID> [region]` | Public profile, clan, PvP estimate and optional Lunar data |
 | `/sz item <name/ID> [quality] [category]` | Item stats, description, category and icon, including the name-index aliases |
+| `/sz 图标 / 图像 / icon / 图例 <name/ID> [quality] [category]` | Same lookup and filters as the item command, but returns only the item icon image |
 | `/sz candidate <number>` | Replay the previous query with a candidate; also continues a pending alias/rename action |
 | `/sz alias <item/ID> <alias>` | Add a searchable alias (admin; additive only) |
 | `/sz rename <item/ID> <new name>` | Change display name and keep the old name as an alias (admin) |

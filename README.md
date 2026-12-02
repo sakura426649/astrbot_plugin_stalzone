@@ -7,7 +7,7 @@
 拍卖 · 风暴 · 玩家 · 战队 · 物品 · 候选卡 · 通行证计算
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.17.1-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.18.0-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -135,6 +135,7 @@
 | `/sz 风暴订阅 [取消/状态]` | 订阅下一场风暴（一次性；群聊 @、私聊直发） | `/sz 风暴订阅` |
 | `/sz player <角色名/UUID> [区服]` | 玩家公开资料、战队、PvP 估算分 | `/sz 玩家 Sakura_Akira eu` |
 | `/sz item <中文名/英文名/ID> [品质] [类型]` | 物品属性、描述、类别和图标；含名称索引/别名 | `/sz 物品 准镜 红 瞄具` |
+| `/sz 图标 / 图像 / icon / 图例 <中文名/英文名/ID> [品质] [类型]` | 与物品相同的解析/筛选逻辑，但只返回一张物品图标 | `/sz 图标 原子 红`；`/sz 图例 准镜 瞄具` |
 | `/sz 起别名 <物品/ID> <别名>` | 添加可搜索别名；只增不替换（管理员） | `/sz 起别名 原子 小原子` |
 | `/sz 改名 <物品/ID> <新名称>` | 修改显示名称，旧名保留为别名（管理员） | `/sz 改名 原子 玻尔原子` |
 | `/sz 别名列表 <物品/ID>` | 查看显示名、英文名、ID、内置别名和自定义别名 | `/sz 别名列表 原子` |

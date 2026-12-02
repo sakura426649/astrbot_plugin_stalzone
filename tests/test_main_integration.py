@@ -2089,6 +2089,32 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("寒冰 / Chilly", text)
         self.assertIn("ljn2", text)
 
+    async def test_icon_command_returns_icon_only(self):
+        plugin = self.make_plugin()
+        result = await plugin._handle_icon("寒冰")
+        self.assertIsInstance(result, main_module.PluginReply)
+        self.assertEqual(result.sub, "icon")
+        self.assertIn("ljn2", str(result.icon_url))
+        image = await plugin._render_image("", "icon", result.icon_url)
+        self.assertIsNotNone(image)
+        self.assertTrue(image.is_file())
+
+        class ImageEvent(FakeEvent):
+            @staticmethod
+            def image_result(path):
+                return ("image", str(path))
+
+        emitted = [
+            item
+            async for item in plugin.sz(ImageEvent("/sz 图标 寒冰"))
+        ]
+        self.assertEqual(len(emitted), 1)
+        self.assertEqual(emitted[0][0], "image")
+        self.assertTrue(str(emitted[0][1]).endswith("ljn2.png"))
+
+        usage = await collect(plugin, "/sz 图标")
+        self.assertIn("用法：/sz 图标", usage)
+
     async def test_arsenal_command_uses_snapshot(self):
         plugin = self.make_plugin()
         for command in ("/sz 军械库", "/sz arsenal", "/sz 阿森纳"):
