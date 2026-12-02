@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.20.0 - 2026-12-02
+
+### Added
+
+- Added `/sz 千里眼` / `/sz roadmap` / `/sz 时间轴`: a three-column season roadmap card with color-coded event types, automatic `进行中` / `下一场` markers, and the current season range. The data lives in `roadmap.json`, so future seasons only need a data refresh.
+
+### Changed
+
+- Refreshed the Arsenal buy-list snapshot from Lunar (2026-12-02): 49 entries remain, 12 removed items (artifact fragments, food crates, laptop, filter, parts boxes) dropped, and daily limits/rotation/reputation/weight synced to the current Arsenal rotation.
+
 ## 1.19.0 - 2026-12-02
 
 ### Added

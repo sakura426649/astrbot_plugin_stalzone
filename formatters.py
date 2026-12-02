@@ -4194,12 +4194,152 @@ def format_arsenal_text(view: dict[str, Any] | None) -> str:
     )
 
 
+ROADMAP_TONE_COLORS = {
+    "default": "#E7EDF5",
+    "green": "#54D6A1",
+    "cyan": "#7FC4FF",
+    "blue": "#4EA8FF",
+    "gold": "#FFD166",
+    "orange": "#FF9D5C",
+    "crimson": "#FF5C5C",
+    "purple": "#FF6FB5",
+}
+
+
+def build_roadmap_view(
+    payload: dict[str, Any] | None,
+    *,
+    today: date_cls | None = None,
+) -> dict[str, Any]:
+    """Normalize roadmap.json and compute active/upcoming/past states."""
+    if not isinstance(payload, dict):
+        return {"months": [], "active_count": 0}
+    current = today or datetime.now(CST).date()
+    months: list[dict[str, Any]] = []
+    events_flat: list[dict[str, Any]] = []
+    for raw_month in payload.get("months") or []:
+        if not isinstance(raw_month, dict):
+            continue
+        events: list[dict[str, Any]] = []
+        for raw_event in raw_month.get("events") or []:
+            if not isinstance(raw_event, dict):
+                continue
+            try:
+                start = date_cls.fromisoformat(str(raw_event.get("start") or ""))
+                end = date_cls.fromisoformat(str(raw_event.get("end") or ""))
+            except ValueError:
+                continue
+            if end < start:
+                start, end = end, start
+            if current < start:
+                status = "upcoming"
+            elif current > end:
+                status = "past"
+            else:
+                status = "active"
+            date_text = (
+                start.strftime("%m.%d")
+                if start == end
+                else f"{start:%m.%d} – {end:%m.%d}"
+            )
+            event = {
+                "title": str(raw_event.get("title") or "").strip(),
+                "subtitle": str(raw_event.get("subtitle") or "").strip(),
+                "en": str(raw_event.get("en") or "").strip(),
+                "start": start.isoformat(),
+                "end": end.isoformat(),
+                "start_date": start,
+                "end_date": end,
+                "date_text": date_text,
+                "tone": str(raw_event.get("tone") or "default"),
+                "status": status,
+                "badge": "",
+            }
+            if not event["title"]:
+                continue
+            events.append(event)
+            events_flat.append(event)
+        if events:
+            months.append(
+                {
+                    "year": raw_month.get("year"),
+                    "month": raw_month.get("month"),
+                    "label": str(raw_month.get("label") or ""),
+                    "en": str(raw_month.get("en") or ""),
+                    "events": events,
+                }
+            )
+    active = [event for event in events_flat if event["status"] == "active"]
+    upcoming = [
+        event for event in events_flat if event["status"] == "upcoming"
+    ]
+    upcoming.sort(key=lambda event: event["start_date"])
+    next_event = upcoming[0] if upcoming else None
+    if not active and next_event is not None:
+        next_event["badge"] = "下一场"
+    for event in active:
+        event["badge"] = "进行中"
+    period = payload.get("period") if isinstance(payload.get("period"), dict) else {}
+    try:
+        period_start = date_cls.fromisoformat(str(period.get("start") or ""))
+        period_end = date_cls.fromisoformat(str(period.get("end") or ""))
+        period_text = f"{period_start:%Y.%m.%d} — {period_end:%Y.%m.%d}"
+    except ValueError:
+        period_text = ""
+    return {
+        "season": str(payload.get("season") or "").strip(),
+        "season_en": str(payload.get("season_en") or "").strip(),
+        "title": str(payload.get("title") or "赛季活动时间表").strip(),
+        "updated_at": str(payload.get("updated_at") or "").strip(),
+        "source": str(payload.get("source") or "").strip(),
+        "note": str(payload.get("note") or "时间表可能调整").strip(),
+        "period_text": period_text,
+        "today": current,
+        "today_text": current.strftime("%m.%d"),
+        "active_count": len(active),
+        "next": next_event,
+        "next_text": (
+            f"{next_event['start_date']:%m.%d} {next_event['title']}"
+            if next_event is not None
+            else "—"
+        ),
+        "months": months,
+    }
+
+
+def format_roadmap_text(view: dict[str, Any] | None) -> str:
+    if not isinstance(view, dict) or not view.get("months"):
+        return "千里眼数据未加载，请联系管理员检查 roadmap.json。"
+    lines = [
+        f"STALZONE · {view.get('title') or '赛季活动时间表'}",
+        f"{view.get('season') or '凛冬之风'} · {view.get('period_text') or '—'}",
+        f"今天 {view.get('today_text')} · 进行中 {int(view.get('active_count') or 0)} 项",
+    ]
+    if view.get("next_text") and view.get("next_text") != "—":
+        lines.append(f"下一场：{view['next_text']}")
+    for month in view["months"]:
+        lines.append("")
+        lines.append(
+            f"{month.get('label') or ''} / {month.get('year') or ''}"
+        )
+        for event in month.get("events") or []:
+            badge = f"  [{event['badge']}]" if event.get("badge") else ""
+            lines.append(
+                f"  {event.get('date_text') or '—'}  "
+                f"{event.get('title') or ''}{badge}"
+            )
+    lines.append("")
+    lines.append(str(view.get("note") or "时间表可能调整"))
+    return "\n".join(lines)
+
+
 def format_help(region: str, *, demo: bool = False) -> str:
     env = "演示环境（假数据）" if demo else "生产环境"
     commands = [
         "/sz auction / 拍卖行 <物品> [品质] [词条] [日期] [数量] — 查看在售、成交与成交历史",
         "/sz 拍卖历史 <物品> [页码] [品质] — 不带页码查官方最近 200 条；带页码查第三方存档",
         "/sz 军械库 / arsenal / 阿森纳 — 军械库收购清单、每日限量与 10K 声望成本",
+        "/sz 千里眼 / roadmap / 时间轴 — 赛季未来活动时间轴（官方路线图中文版，标记进行中/下一场）",
         "/sz 估价 <神器> [品质] [+等级] — 神器成交/在售估价，最低/最高/中位价与等级明细",
         "/sz 关注 <神器> <品质> +等级 <目标价|-N%> — 神器低价提醒；/sz 关注列表、/sz 取消关注（官方 API 延迟约 10 分钟）",
         "/sz 候选 <序号> / sz <序号> — 使用最近一次候选继续查询；sz 1 是简写",

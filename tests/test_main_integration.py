@@ -2209,6 +2209,25 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(emitted[0][0], "image")
         self.assertTrue(str(emitted[0][1]).endswith("ljn2.png"))
 
+    async def test_roadmap_command_returns_image(self):
+        class ImageEvent(FakeEvent):
+            @staticmethod
+            def image_result(path):
+                return ("image", str(path))
+
+        plugin = self.make_plugin()
+        reply = await plugin._handle_roadmap()
+        self.assertEqual(reply.sub, "roadmap")
+        self.assertTrue(reply.roadmap_view["months"])
+        plugin.config["render_mode"] = "image"
+        emitted = [
+            item async for item in plugin.sz(ImageEvent("/sz 千里眼"))
+        ]
+        self.assertEqual(len(emitted), 1)
+        self.assertEqual(emitted[0][0], "image")
+        self.assertTrue(str(emitted[0][1]).endswith(".png"))
+        self.assertIn("sz_roadmap_", Path(emitted[0][1]).name)
+
     async def test_arsenal_command_uses_snapshot(self):
         plugin = self.make_plugin()
         for command in ("/sz 军械库", "/sz arsenal", "/sz 阿森纳"):
@@ -2217,14 +2236,14 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("每日 12:00", text, command)
         view = plugin._arsenal_view()
         self.assertIsNotNone(view)
-        self.assertEqual(len(view["entries"]), 61)
+        self.assertEqual(len(view["entries"]), 49)
         self.assertGreaterEqual(
-            sum(1 for entry in view["entries"] if entry.get("ranked")), 50
+            sum(1 for entry in view["entries"] if entry.get("ranked")), 40
         )
         by_name = {entry["name"]: entry for entry in view["entries"]}
-        self.assertEqual(by_name["大神器碎片"]["unit_price"], 1500)
-        self.assertEqual(by_name["大神器碎片"]["source"], "参考")
-        self.assertEqual(by_name["滤芯"]["unit_price"], 2500)
+        self.assertNotIn("大神器碎片", by_name)
+        self.assertNotIn("滤芯", by_name)
+        self.assertNotIn("笔记本电脑", by_name)
         self.assertEqual(by_name["原神器"]["unit_price"], 4000)
         self.assertEqual(by_name["强化巨魔眼睛"]["unit_price"], 10000)
         self.assertEqual(by_name["探测器组件"]["unit_price"], 2400)
@@ -2393,15 +2412,15 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(entry["source"], "参考")
         self.assertTrue(entry["ranked"])
 
-    def test_laptop_is_manually_priced(self):
+    def test_manual_arsenal_item_is_priced(self):
         plugin = self.make_plugin()
         view = plugin._arsenal_view()
-        laptop = next(
-            item for item in view["entries"] if item["name"] == "笔记本电脑"
+        radio = next(
+            item for item in view["entries"] if item["name"] == "军用无线电发射器"
         )
-        self.assertEqual(laptop["unit_price"], 20000)
-        self.assertEqual(laptop["source"], "手动")
-        self.assertEqual(laptop["weight"], 10)
+        self.assertEqual(radio["unit_price"], 20000)
+        self.assertEqual(radio["source"], "手动")
+        self.assertEqual(radio["weight"], 0.4)
 
     async def test_arsenal_uses_reference_price_after_cache_without_quote(self):
         plugin = self.make_plugin()

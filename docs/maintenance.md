@@ -69,6 +69,18 @@ https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=1818450&count=20
 
 后续可以加一个定时 GitHub Action：发现新公告就自动生成并开 PR，人工审核后合并。1.0 前先保证脚本和审核流程稳定，不要直接让 Action 推 master。
 
+## 4. 赛季路线图（千里眼）
+
+`/sz 千里眼` 读取插件根目录的 `roadmap.json`，渲染三列时间轴。官方发布新赛季路线图后，只需替换这个文件，不需要改渲染代码：
+
+1. 保留 `version`、`season`、`season_en`、`period` 和 `months` 结构。
+2. 每个月填入 `year`、`month`、`label`、`en` 和 `events`。
+3. 每个事件包含 `title`（中文）、`en`（官方英文名）、`start`/`end`（`YYYY-MM-DD`）和 `tone`（`default/green/cyan/blue/gold/orange/crimson/purple`）。单日事件让 `start` 与 `end` 相同。
+4. `subtitle` 用于两行事件（例如「熔毁」下面的「博拉尔新节目」）。
+5. 更新 `updated_at` 和 `note`；运行 `pytest` 后重载插件即可。
+
+渲染时会按北京时间自动把事件标为 `进行中` / `下一场` / `已结束`，已结束的事件自动变灰。
+
 ## 3. 官方新增神器/物品
 
 物品 ID、英文/俄文名、品质色、类别和图标以 **EXBO 官方物品库**为准（<https://github.com/EXBO-Studio/stalzone-database>）。源码默认中文名由本项目维护在 `translations/zh_items.json`。普通玩家不需要改源码：安装后运行 `/sz 物品库更新`，编辑数据目录的 `item_name_overrides.json`（完整 JSONC 汉化表，已有中文预填、每行附 en/key 注释）即可覆盖任意中文。完整说明见 [`official-item-database.md`](official-item-database.md)。

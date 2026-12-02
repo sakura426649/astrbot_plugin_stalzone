@@ -80,6 +80,7 @@ try:  # Package import (normal AstrBot plugin loading).
         build_item_candidate_view,
         build_appraisal_view,
         build_profile_view,
+        build_roadmap_view,
         build_season_pass_view,
         format_appraisal_text,
         format_arsenal_text,
@@ -98,6 +99,7 @@ try:  # Package import (normal AstrBot plugin loading).
         format_operations,
         format_profile,
         format_regions,
+        format_roadmap_text,
         format_season_pass,
         item_rank_color,
         auction_day_cutoff,
@@ -127,6 +129,7 @@ try:  # Package import (normal AstrBot plugin loading).
         render_notice_card,
         render_pass_card,
         render_profile_card,
+        render_roadmap_card,
         render_text_card,
         render_usage_card,
         render_watch_alert_card,
@@ -207,6 +210,7 @@ except ImportError:  # Direct execution / flat import fallback.
         build_item_candidate_view,
         build_appraisal_view,
         build_profile_view,
+        build_roadmap_view,
         build_season_pass_view,
         format_appraisal_text,
         format_arsenal_text,
@@ -225,6 +229,7 @@ except ImportError:  # Direct execution / flat import fallback.
         format_operations,
         format_profile,
         format_regions,
+        format_roadmap_text,
         format_season_pass,
         item_rank_color,
         auction_day_cutoff,
@@ -254,6 +259,7 @@ except ImportError:  # Direct execution / flat import fallback.
         render_notice_card,
         render_pass_card,
         render_profile_card,
+        render_roadmap_card,
         render_text_card,
         render_usage_card,
         render_watch_alert_card,
@@ -327,7 +333,7 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-PLUGIN_VERSION = "1.19.0"
+PLUGIN_VERSION = "1.20.0"
 ARSENAL_CACHE_VERSION = 7
 PLUGIN_NAME = "astrbot_plugin_stalzone"
 PLUGIN_REPO = "sakura426649/astrbot_plugin_stalzone"
@@ -511,6 +517,7 @@ IMAGE_COMMANDS = {
     "notice",
     "diag",
     "arsenal",
+    "roadmap",
     "appraisal",
     "watch",
     "watch_list",
@@ -539,6 +546,7 @@ class PluginReply:
     watch_list_view: dict[str, Any] | None = None
     watch_created_view: dict[str, Any] | None = None
     watch_action_view: dict[str, Any] | None = None
+    roadmap_view: dict[str, Any] | None = None
     faction: str | None = None
     sub: str | None = None
 
@@ -835,6 +843,14 @@ USAGE = {
         "  /sz 图标 准镜 红 瞄具\n"
         "  /sz 图例 准镜 瞄具"
     ),
+    "roadmap": (
+        "用法：/sz 千里眼\n"
+        "说明：查看当前赛季未来活动时间轴；自动标记进行中与下一场活动\n"
+        "示例：\n"
+        "  /sz 千里眼\n"
+        "  /sz roadmap\n"
+        "  /sz 时间轴"
+    ),
     "alias_add": (
         "用法：/sz 起别名 <物品名/ID> <别名>\n"
         "说明：为物品添加可搜索别名；只追加不替换，可重复添加多个；仅管理员可用\n"
@@ -974,6 +990,7 @@ USAGE_META = {
     "watch_cancel": ("取消关注", "WATCH CANCEL", "#FF7A5C"),
     "item": ("物品图鉴", "ITEM", "#FFD166"),
     "icon": ("物品图标", "ICON", "#FFD166"),
+    "roadmap": ("赛季千里眼", "ROADMAP", "#7FC4FF"),
     "player": ("玩家资料", "PLAYER", "#4EA8FF"),
     "clan": ("战队查询", "CLAN", "#FF6FB5"),
     "balance": ("调整历史", "BALANCE", "#FF9D5C"),
@@ -1028,6 +1045,7 @@ class StalzonePlugin(Star):
         self._item_db_sync_state = self._load_item_db_sync_state()
         self._item_db_sync_task: asyncio.Task | None = None
         self._arsenal_items_path = Path(__file__).with_name("arsenal_items.json")
+        self._roadmap_path = Path(__file__).with_name("roadmap.json")
         self._arsenal_static = self._load_arsenal_static()
         self._arsenal_cache_path = data_dir / "arsenal_prices.json"
         self._arsenal_prices: dict[str, dict[str, Any]] = {}
@@ -3217,6 +3235,20 @@ class StalzonePlugin(Star):
             sub="arsenal",
         )
 
+    async def _handle_roadmap(self) -> PluginReply:
+        payload = load_json(self._roadmap_path, {})
+        view = build_roadmap_view(payload)
+        if not view.get("months"):
+            return PluginReply(
+                "千里眼数据未加载，请联系管理员检查 roadmap.json。",
+                sub="roadmap",
+            )
+        return PluginReply(
+            format_roadmap_text(view),
+            roadmap_view=view,
+            sub="roadmap",
+        )
+
     def _cache_get(self, key: str) -> Any:
         item = self._api_cache.get(key)
         if item is None:
@@ -3938,6 +3970,7 @@ class StalzonePlugin(Star):
         watch_list_view: dict[str, Any] | None = None,
         watch_created_view: dict[str, Any] | None = None,
         watch_action_view: dict[str, Any] | None = None,
+        roadmap_view: dict[str, Any] | None = None,
     ) -> Path | None:
         if sub == "icon":
             return await self._fetch_icon(icon_url)
@@ -3949,7 +3982,13 @@ class StalzonePlugin(Star):
             if icon_path is None and faction:
                 icon_path = faction_icon_path(faction)
             font_path = str(self._cfg("font_path", "") or "").strip() or None
-            if sub == "arsenal" and arsenal_view:
+            if sub == "roadmap" and roadmap_view:
+                path = await asyncio.to_thread(
+                    render_roadmap_card,
+                    roadmap_view,
+                    font_path=font_path,
+                )
+            elif sub == "arsenal" and arsenal_view:
                 path = await asyncio.to_thread(
                     render_arsenal_card,
                     arsenal_view,
@@ -6736,6 +6775,7 @@ class StalzonePlugin(Star):
             "balance",
             "pass",
             "arsenal",
+            "roadmap",
             "watch",
             "watch_list",
             "watch_cancel",
@@ -6788,6 +6828,8 @@ class StalzonePlugin(Star):
 
         if sub == "arsenal":
             coro = self._handle_arsenal()
+        elif sub == "roadmap":
+            coro = self._handle_roadmap()
         elif sub == "auction":
             if not arg:
                 yield await self._usage_reply(event, "auction")
@@ -6895,6 +6937,7 @@ class StalzonePlugin(Star):
         watch_list_view = None
         watch_created_view = None
         watch_action_view = None
+        roadmap_view = None
         faction = None
         render_sub = sub
         try:
@@ -6916,6 +6959,7 @@ class StalzonePlugin(Star):
                 watch_list_view = result.watch_list_view
                 watch_created_view = result.watch_created_view
                 watch_action_view = result.watch_action_view
+                roadmap_view = result.roadmap_view
                 faction = result.faction
                 if result.sub:
                     render_sub = result.sub
@@ -6966,6 +7010,7 @@ class StalzonePlugin(Star):
             watch_list_view,
             watch_created_view,
             watch_action_view,
+            roadmap_view,
         )
         if image is not None:
             try:

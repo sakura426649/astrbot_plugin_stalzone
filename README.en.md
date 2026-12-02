@@ -7,7 +7,7 @@
 Auction · Emissions · Players · Clans · Items · Candidates · Season Pass
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.19.0-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.20.0-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -39,6 +39,7 @@ Real-time data comes from the official API. Credentials stay in AstrBot configur
 | Candidates | Two-column cards with index, quality-colored name, ID/category and icon; top 20 only; alias/rename ambiguity continues through the same candidate flow |
 | Name management | Admin-only alias add/list/remove and display-name rename; aliases are additive, old names are preserved as aliases, collisions are checked globally |
 | Balance | 172 official patch notes from 2023–2026 plus the full 2026-12-02 patch (armor, 10 mm ammo, weapons, artifacts, modules), extracted per item |
+| Season roadmap | `/sz 千里眼` / `roadmap` / `时间轴` sends a three-column season timeline (Dec/Jan/Feb) with color-coded event types, active/next markers, and the current date/season range; update `roadmap.json` for a new season |
 | Season Pass | Local XP/level prediction aligned to the Wednesday 12:00 reset; groups final levels by overload mode, today’s task completion, and dynamic current-week ranges. Reward chains show `15 tier (3 levels) + 45 tier (5 levels)`; claimed tiers are greyed out with a checkmark and are not added again |
 | Not found | A query-specific card repeats the name/ID and region, with a short correction hint |
 
@@ -47,6 +48,12 @@ Real-time data comes from the official API. Credentials stay in AstrBot configur
 - **OneBot (`aiocqhttp`)**: all features, including automatic storm alerts.
 - **QQ Official Bot WebSocket (`qq_official`)** / **Webhook (`qq_official_webhook`)**: queries and image replies work; official group IDs are `GROUP-...` openids, not numeric group numbers.
 - Official bots are primarily passive-reply based (about 5 minutes / 5 replies per group message), and proactive delivery depends on platform permissions and cached session state. Automatic storm alerts therefore accept OneBot numeric groups only; official groups are skipped and do not trigger polling.
+
+## Season roadmap (clairvoyance)
+
+`/sz 千里眼` (also `roadmap`, `时间轴`, `clairvoyance`) renders a three-column season timeline. Events are color-coded (festival/limited, season-pass boost, anomalous surge, ranked/meltdown, story), and the card automatically marks `进行中` / `下一场` while dimming past events. The data lives in `roadmap.json`; a new season only needs a data refresh. Field reference: [`docs/maintenance.md`](docs/maintenance.md).
+
+Source: the official winter season roadmap on Steam; Chinese names follow community usage.
 
 ## Quick start
 
@@ -74,6 +81,7 @@ Real-time data comes from the official API. Credentials stay in AstrBot configur
 | `/sz auction <item> [quality] [affix] [date] [count]` | Active lots and sold history; weapon modules accept fuzzy affix filters and are named by their three rolled affixes |
 | `/sz 拍卖历史 <item> [page] [quality]` | No page: latest 200 official records; with page: third-party archive; optional quality filter | `/sz 拍卖历史 原子 红`；`/sz 拍卖历史 KS-12 2` |
 | `/sz 军械库` / `/sz arsenal` | Arsenal buy-list image with daily limits and 10K reputation cost | `/sz 军械库` |
+| `/sz 千里眼` / `/sz roadmap` | Season roadmap timeline with active/next markers | `/sz 千里眼` |
 | `/sz emission [region]` | Time since the last emission and current status |
 | `/sz 风暴订阅 [cancel/status]` | One-shot subscription to the next storm (group mention, private DM) |
 | `/sz player <name/UUID> [region]` | Public profile, clan, PvP estimate and optional Lunar data |
@@ -174,12 +182,12 @@ See [docs/maintenance.md](docs/maintenance.md) for aliases, balance updates and 
 
 ## Arsenal buy list
 
-`/sz 军械库` (also `arsenal`, `阿森纳`) sends a buy-list image for the current Arsenal. It uses 61 bundled item definitions and daily limits, English/Chinese names and local icons.
+`/sz 军械库` (also `arsenal`, `阿森纳`) sends a buy-list image for the current Arsenal. It uses 49 bundled item definitions and daily limits, English/Chinese names and local icons.
 
 - Prices for auction-priced items are computed in the background from the latest 200 official sale records, limited to the last 3 days, with 10% outliers removed and a median taken.
 - The refresh yields to foreground commands and runs about every 3 hours. A completed refresh swaps the whole in-memory snapshot and `arsenal_prices.json` at once, so half-updated prices are never shown.
-- Fixed reference/recycle prices bypass the auction refresh; recycle entries are shown as a green `回收` label. Current fixed entries: Large Artifact Fragment 1,500; Filter 2,500; Protoartifact 4,000; Strong Behemoth’s Eye 10,000 (reference); Detector Components 2,400; Antiseptic 750; Lymph 1,200 (recycle).
-- Price priority: manual price → official weighted 3-day median → bundled reference price. Missing/insufficient official data is labeled `参考`; special items such as the laptop use a manually maintained `manual_price` (currently 20,000).
+- Fixed reference/recycle prices bypass the auction refresh; recycle entries are shown as a green `回收` label. Current fixed entries: Protoartifact 4,000; Strong Behemoth’s Eye 10,000 (reference); Detector Components 2,400; Antiseptic 750; Lymph 1,200 (recycle).
+- Price priority: manual price → official weighted 3-day median → bundled reference price. Missing/insufficient official data is labeled `参考`; special items such as the military radio transmitter, jewelry and resource crates use a manually maintained `manual_price`.
 - Daily limits, the item list and manual prices are a static snapshot; update them when the Arsenal rotation/limits change. Reset is shown as 12:00 UTC+8.
 
 ## AI function calling

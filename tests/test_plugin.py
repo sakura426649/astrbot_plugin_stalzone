@@ -6,7 +6,7 @@ import sys
 import tempfile
 import types
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from unittest.mock import Mock
 from pathlib import Path
 
@@ -87,7 +87,9 @@ from formatters import (  # noqa: E402
     format_operations,
     format_profile,
     build_profile_view,
+    build_roadmap_view,
     format_regions,
+    format_roadmap_text,
     format_season_pass,
 )
 from image_renderer import (  # noqa: E402
@@ -113,6 +115,7 @@ from image_renderer import (  # noqa: E402
     render_emission_alert_card,
     render_emission_card,
     render_profile_card,
+    render_roadmap_card,
     render_text_card,
 )
 from item_index import ItemIndex, category_label, display_name  # noqa: E402
@@ -2433,6 +2436,51 @@ class SeasonPassTests(unittest.TestCase):
         )
 
 
+class RoadmapTests(unittest.TestCase):
+    def setUp(self):
+        import json
+        self.payload = json.loads(
+            (PLUGIN_ROOT / "roadmap.json").read_text(encoding="utf-8")
+        )
+
+    def test_statuses_and_next_event(self):
+        opening = build_roadmap_view(self.payload, today=date(2026, 12, 2))
+        self.assertEqual(len(opening["months"]), 3)
+        self.assertEqual(opening["active_count"], 1)
+        first = opening["months"][0]["events"][0]
+        self.assertEqual(first["title"], "斯巴达克遭遇战")
+        self.assertEqual(first["status"], "active")
+        self.assertEqual(first["badge"], "进行中")
+        self.assertEqual(opening["next_text"], "12.09 限时活动「圣诞树」")
+
+        january = build_roadmap_view(self.payload, today=date(2027, 1, 20))
+        self.assertEqual(january["active_count"], 3)
+        meltdown = next(
+            event
+            for month in january["months"]
+            for event in month["events"]
+            if event["title"] == "限时模式「熔毁」"
+        )
+        self.assertEqual(meltdown["status"], "active")
+        self.assertEqual(meltdown["subtitle"], "博拉尔新节目")
+
+        closed = build_roadmap_view(self.payload, today=date(2027, 3, 20))
+        self.assertEqual(closed["active_count"], 0)
+        self.assertIsNone(closed["next"])
+
+    def test_text_and_renderer(self):
+        view = build_roadmap_view(self.payload, today=date(2026, 12, 2))
+        text = format_roadmap_text(view)
+        self.assertIn("赛季活动时间表", text)
+        self.assertIn("12.02 – 12.09", text)
+        self.assertIn("斯巴达克遭遇战", text)
+        self.assertIn("时间表可能调整", text)
+        image = render_roadmap_card(view)
+        self.assertIsNotNone(image)
+        self.assertTrue(image.is_file())
+        self.assertIn("sz_roadmap_", image.name)
+
+
 class ParserTests(unittest.TestCase):
     def test_command_variants(self):
         cases = {
@@ -2504,6 +2552,11 @@ class ParserTests(unittest.TestCase):
             "/sz 军械库": ("arsenal", ""),
             "/sz arsenal": ("arsenal", ""),
             "/sz 阿森纳": ("arsenal", ""),
+            "/sz 千里眼": ("roadmap", ""),
+            "/sz 时间轴": ("roadmap", ""),
+            "/sz 赛季活动": ("roadmap", ""),
+            "/sz roadmap": ("roadmap", ""),
+            "sz 千里眼": ("roadmap", ""),
             "/sz fb [msg_id:01HXYZABC]": ("emission", ""),
             "sz 拍卖 原子 [msg_id:01HXYZABC]": ("auction", "原子"),
             "sz 玩家 Sakura [msg_id=abc123]": ("player", "Sakura"),

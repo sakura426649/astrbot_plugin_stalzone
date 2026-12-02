@@ -2346,6 +2346,270 @@ def render_arsenal_card(
     return target
 
 
+ROADMAP_TONE_COLORS = {
+    "default": "#E7EDF5",
+    "green": "#54D6A1",
+    "cyan": "#7FC4FF",
+    "blue": "#4EA8FF",
+    "gold": "#FFD166",
+    "orange": "#FF9D5C",
+    "crimson": "#FF5C5C",
+    "purple": "#FF6FB5",
+}
+
+
+def render_roadmap_card(
+    view: dict[str, Any] | None,
+    *,
+    font_path: str | None = None,
+    width: int = 1280,
+    height: int = 860,
+) -> Path | None:
+    """Render the seasonal-events roadmap as a three-column timeline."""
+    if (
+        Image is None
+        or ImageDraw is None
+        or ImageFont is None
+        or not isinstance(view, dict)
+    ):
+        return None
+    months = [month for month in (view.get("months") or []) if isinstance(month, dict)]
+    if not months:
+        return None
+    font_file = find_cjk_font(font_path)
+    if font_file is None:
+        return None
+    display_file = _find_display_font(font_path) or font_file
+    mono_file = find_mono_font(font_path) or font_file
+    try:
+        eyebrow_font = ImageFont.truetype(str(mono_file), 12)
+        title_font = ImageFont.truetype(str(display_file), 44)
+        subtitle_font = ImageFont.truetype(str(font_file), 17)
+        chip_font = ImageFont.truetype(str(font_file), 12)
+        month_font = ImageFont.truetype(str(font_file), 26)
+        month_en_font = ImageFont.truetype(str(mono_file), 11)
+        event_font = ImageFont.truetype(str(font_file), 17)
+        event_sub_font = ImageFont.truetype(str(font_file), 12)
+        date_font = ImageFont.truetype(str(mono_file), 13)
+        badge_font = ImageFont.truetype(str(font_file), 11)
+        legend_font = ImageFont.truetype(str(font_file), 11)
+        note_font = ImageFont.truetype(str(font_file), 12)
+    except Exception:
+        return None
+    # Grow the canvas if a future season has more rows than the current one.
+    longest = 0
+    for month in months[:3]:
+        used = 0
+        for event in month.get("events") or []:
+            if not isinstance(event, dict):
+                continue
+            used += 78 if str(event.get("subtitle") or "").strip() else 64
+        longest = max(longest, used)
+    height = max(height, 166 + 72 + longest + 110)
+    canvas = _card_canvas(width, height, alpha=240)
+    if canvas is None:
+        return None
+    draw = ImageDraw.Draw(canvas)
+    tone = ROADMAP_TONE_COLORS
+    body = "#E7EDF5"
+    muted = "#7C8FA4"
+    faint = "#536778"
+    margin = 48
+    gap = 24
+    col_w = (width - margin * 2 - gap * 2) // 3
+
+    draw.text(
+        (margin, 28),
+        f"STALZONE / {str(view.get('season_en') or 'FROZEN WIND')}",
+        font=eyebrow_font,
+        fill="#7FC4FF",
+    )
+    draw.rounded_rectangle(
+        (margin, 56, margin + 5, 108), radius=2, fill="#7FC4FF"
+    )
+    draw.text(
+        (margin + 18, 48),
+        str(view.get("title") or "赛季活动时间表"),
+        font=title_font,
+        fill=body,
+    )
+    draw.text(
+        (margin + 20, 102),
+        "千里眼 · 未来活动一览",
+        font=subtitle_font,
+        fill="#A9BACD",
+    )
+
+    chips: list[str] = []
+    if view.get("period_text"):
+        chips.append(str(view["period_text"]))
+    chips.append(f"今天 {view.get('today_text') or '—'}")
+    chips.append(f"进行中 {int(view.get('active_count') or 0)}")
+    next_event = view.get("next")
+    if isinstance(next_event, dict) and next_event.get("start_date") is not None:
+        chips.append(f"下一场 {next_event['start_date']:%m.%d}")
+    chip_right = width - margin
+    for text in reversed(chips):
+        chip_w = int(chip_font.getlength(text)) + 24
+        draw.rounded_rectangle(
+            (chip_right - chip_w, 42, chip_right, 72),
+            radius=15,
+            fill=(8, 15, 24, 220),
+            outline="#33465A",
+            width=1,
+        )
+        draw.text(
+            (chip_right - chip_w + 12, 51),
+            text,
+            font=chip_font,
+            fill="#C6D3E2",
+        )
+        chip_right -= chip_w + 8
+
+    draw.line((margin, 142, width - margin, 142), fill="#2A3A4A", width=1)
+    top = 166
+    for index, month in enumerate(months[:3]):
+        x = margin + index * (col_w + gap)
+        draw.text(
+            (x, top),
+            str(month.get("label") or ""),
+            font=month_font,
+            fill=body,
+        )
+        draw.text(
+            (x + 4, top + 34),
+            f"{month.get('year') or ''} · {month.get('en') or ''}",
+            font=month_en_font,
+            fill=faint,
+        )
+        draw.line((x, top + 58, x + col_w, top + 58), fill="#2A3A4A", width=1)
+        row_y = top + 72
+        for event in month.get("events") or []:
+            if not isinstance(event, dict):
+                continue
+            subtitle = str(event.get("subtitle") or "").strip()
+            row_h = 78 if subtitle else 64
+            status = str(event.get("status") or "upcoming")
+            color = tone.get(str(event.get("tone") or "default"), body)
+            if status == "past":
+                color = muted
+            elif status == "active":
+                draw.rounded_rectangle(
+                    (x - 8, row_y - 2, x + col_w + 8, row_y + row_h - 8),
+                    radius=8,
+                    fill=(10, 19, 29, 190),
+                    outline=color,
+                    width=1,
+                )
+            draw.rounded_rectangle(
+                (x + 2, row_y + 6, x + 5, row_y + row_h - 16),
+                radius=2,
+                fill=color,
+            )
+            title = str(event.get("title") or "")
+            title_color = body if status != "past" else muted
+            date_color = (
+                color
+                if status == "active"
+                else (muted if status == "past" else "#A9BACD")
+            )
+            draw.text(
+                (x + 16, row_y + 4),
+                _fit_text(draw, title, event_font, col_w - 92),
+                font=event_font,
+                fill=title_color,
+            )
+            if subtitle:
+                draw.text(
+                    (x + 16, row_y + 25),
+                    _fit_text(draw, subtitle, event_sub_font, col_w - 92),
+                    font=event_sub_font,
+                    fill=muted if status == "past" else "#A9BACD",
+                )
+                date_y = row_y + 45
+            else:
+                date_y = row_y + 28
+            draw.text(
+                (x + 16, date_y),
+                str(event.get("date_text") or ""),
+                font=date_font,
+                fill=date_color,
+            )
+            badge = str(event.get("badge") or "")
+            if badge:
+                badge_w = int(badge_font.getlength(badge)) + 16
+                badge_x = x + col_w - badge_w - 2
+                draw.rounded_rectangle(
+                    (badge_x, row_y + 10, x + col_w - 2, row_y + 30),
+                    radius=10,
+                    fill=(8, 14, 22, 230),
+                    outline=color,
+                    width=1,
+                )
+                draw.text(
+                    (badge_x + 8, row_y + 14),
+                    badge,
+                    font=badge_font,
+                    fill=color,
+                )
+            row_y += row_h
+
+    legend_y = height - 92
+    legend = [
+        ("节日/限时", "#54D6A1"),
+        ("通行证", "#4EA8FF"),
+        ("异常涌动", "#FFD166"),
+        ("排位/熔毁", "#FF5C5C"),
+        ("剧情", "#FF6FB5"),
+    ]
+    cursor = margin
+    for label, color in legend:
+        draw.ellipse((cursor, legend_y + 4, cursor + 7, legend_y + 11), fill=color)
+        draw.text((cursor + 13, legend_y), label, font=legend_font, fill=muted)
+        cursor += 16 + int(legend_font.getlength(label)) + 18
+    draw.line(
+        (margin, height - 72, width - margin, height - 72),
+        fill="#2A3A4A",
+        width=1,
+    )
+    draw.text(
+        (margin, height - 62),
+        f"数据更新 {view.get('updated_at') or '—'} · "
+        f"{view.get('note') or '时间表可能调整'}",
+        font=note_font,
+        fill=muted,
+    )
+    _draw_signature(
+        draw,
+        width,
+        height - 62,
+        font_file,
+        note_font,
+        right_margin=margin,
+        max_bottom=height,
+        more_tip=False,
+    )
+    draw.text(
+        (margin, height - 32),
+        MORE_FEATURES_TIP,
+        font=note_font,
+        fill=faint,
+    )
+
+    out_dir = Path(tempfile.gettempdir()) / "astrbot_plugin_stalzone"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    _remove_old_files(out_dir)
+    target = (
+        out_dir
+        / f"sz_roadmap_{int(time.time() * 1000)}_{uuid.uuid4().hex[:6]}.png"
+    )
+    try:
+        canvas.convert("RGB").save(target, "PNG", compress_level=1)
+    except OSError:
+        return None
+    return target
+
+
 def render_appraisal_card(
     view: dict[str, Any] | None,
     *,
@@ -4094,9 +4358,9 @@ def render_help_card(
         (
             "其他",
             "MORE",
-            "/sz 军械库 · /sz 估价 · /sz 候选",
+            "/sz 千里眼 · /sz 军械库 · /sz 估价 · /sz 候选",
             [
-                "军械库收购、神器估价、候选续接（/sz 1）；其他 /sz help",
+                "赛季活动时间轴、军械库收购、神器估价、候选续接（/sz 1）",
                 "名称管理：起别名 / 改名 / 别名列表（管理员）",
             ],
             "#8FA2B8",

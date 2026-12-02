@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "season": "凛冬之风",
+  "season_en": "FROZEN WIND",
+  "title": "赛季活动时间表",
+  "updated_at": "2026-12-02",
+  "source": "https://store.steampowered.com/news/app/1818450/view/1850460853003340",
+  "note": "时间表可能调整，以游戏内公告为准",
+  "period": {
+    "start": "2026-12-02",
+    "end": "2027-03-13"
+  },
+  "months": [
+    {
+      "year": 2026,
+      "month": 12,
+      "label": "12月",
+      "en": "DECEMBER",
+      "events": [
+        {
+          "title": "斯巴达克遭遇战",
+          "en": "SPARTAK'S SKIRMISH",
+          "start": "2026-12-02",
+          "end": "2026-12-09",
+          "tone": "default"
+        },
+        {
+          "title": "限时活动「圣诞树」",
+          "en": "TEMPORARY X-MAS TREE EVENT",
+          "start": "2026-12-09",
+          "end": "2027-01-13",
+          "tone": "green"
+        },
+        {
+          "title": "冰霜神器暴风雪",
+          "en": "SNOWSTORMS WITH FROST ARTIFACTS",
+          "start": "2026-12-09",
+          "end": "2027-02-03",
+          "tone": "cyan"
+        },
+        {
+          "title": "赛季通行证加速",
+          "en": "SEASON PASS BOOST",
+          "start": "2026-12-11",
+          "end": "2026-12-14",
+          "tone": "blue"
+        },
+        {
+          "title": "圣诞挑战",
+          "en": "CHRISTMAS CHALLENGES",
+          "start": "2026-12-17",
+          "end": "2027-01-01",
+          "tone": "default"
+        },
+        {
+          "title": "年度回顾",
+          "en": "YEAR RECAP",
+          "start": "2026-12-23",
+          "end": "2027-01-13",
+          "tone": "default"
+        },
+        {
+          "title": "异常涌动",
+          "en": "ANOMALOUS SURGE",
+          "start": "2026-12-25",
+          "end": "2026-12-27",
+          "tone": "gold"
+        },
+        {
+          "title": "新年休战",
+          "en": "NEW YEAR'S TRUCE",
+          "start": "2026-12-31",
+          "end": "2027-01-01",
+          "tone": "default"
+        }
+      ]
+    },
+    {
+      "year": 2027,
+      "month": 1,
+      "label": "1月",
+      "en": "JANUARY",
+      "events": [
+        {
+          "title": "赛季通行证加速",
+          "en": "SEASON PASS BOOST",
+          "start": "2026-12-31",
+          "end": "2027-01-04",
+          "tone": "blue"
+        },
+        {
+          "title": "斯巴达克遭遇战",
+          "en": "SPARTAK'S SKIRMISH",
+          "start": "2026-12-31",
+          "end": "2027-01-08",
+          "tone": "default"
+        },
+        {
+          "title": "火热一周",
+          "en": "HOT WEEK",
+          "start": "2026-12-31",
+          "end": "2027-01-08",
+          "tone": "orange"
+        },
+        {
+          "title": "异常涌动",
+          "en": "ANOMALOUS SURGE",
+          "start": "2027-01-04",
+          "end": "2027-01-08",
+          "tone": "gold"
+        },
+        {
+          "title": "分队战排位",
+          "en": "SUBDIVISION BATTLES RANKED",
+          "start": "2027-01-07",
+          "end": "2027-01-30",
+          "tone": "crimson"
+        },
+        {
+          "title": "限时模式「熔毁」",
+          "subtitle": "博拉尔新节目",
+          "en": "MELTDOWN — A NEW BORAL SHOW",
+          "start": "2027-01-13",
+          "end": "2027-02-03",
+          "tone": "crimson"
+        }
+      ]
+    },
+    {
+      "year": 2027,
+      "month": 2,
+      "label": "2月",
+      "en": "FEBRUARY",
+      "events": [
+        {
+          "title": "斗兽场排位",
+          "en": "COLISEUM RANKED",
+          "start": "2027-02-03",
+          "end": "2027-02-17",
+          "tone": "crimson"
+        },
+        {
+          "title": "独特事件",
+          "en": "UNIQUE INCIDENT",
+          "start": "2027-02-03",
+          "end": "2027-02-03",
+          "tone": "gold"
+        },
+        {
+          "title": "「雪姑娘归来」任务",
+          "en": "SNOW MAIDEN RETURN QUEST",
+          "start": "2027-02-03",
+          "end": "2027-02-03",
+          "tone": "purple"
+        },
+        {
+          "title": "赛季通行证加速",
+          "en": "SEASON PASS BOOST",
+          "start": "2027-02-05",
+          "end": "2027-02-08",
+          "tone": "blue"
+        },
+        {
+          "title": "分队战排位",
+          "en": "SUBDIVISION BATTLES RANKED",
+          "start": "2027-02-18",
+          "end": "2027-03-13",
+          "tone": "crimson"
+        }
+      ]
+    }
+  ]
+}
