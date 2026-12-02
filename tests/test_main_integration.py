@@ -967,6 +967,46 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
         text = await collect(self.make_plugin(), "/sz 物品库检查")
         self.assertIn("管理员", text)
 
+    def test_runtime_item_index_survives_plugin_updates(self):
+        with tempfile.TemporaryDirectory() as raw:
+            base = Path(raw)
+            bundled = base / "bundled_item_index.json"
+            runtime = base / "item_index.json"
+
+            def write(path, stamp, item_id):
+                path.write_text(
+                    json.dumps(
+                        {
+                            "generated_at": stamp,
+                            "items": [{"id": item_id, "en": item_id, "zh": item_id}],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+
+            write(bundled, "2026-11-11", "old")
+            plugin = self.make_plugin()
+            selected = plugin._ensure_runtime_item_index(
+                base, bundled_path=bundled
+            )
+            self.assertEqual(selected, runtime)
+            self.assertIn('"old"', runtime.read_text(encoding="utf-8"))
+
+            write(runtime, "2026-12-02", "new")
+            plugin._ensure_runtime_item_index(base, bundled_path=bundled)
+            self.assertIn('"new"', runtime.read_text(encoding="utf-8"))
+
+            write(bundled, "2026-12-03", "bundle-new")
+            plugin._ensure_runtime_item_index(base, bundled_path=bundled)
+            self.assertIn('"bundle-new"', runtime.read_text(encoding="utf-8"))
+
+            runtime.unlink()
+            backup = base / "item_db_backups" / "20261204" / "item_index.json"
+            backup.parent.mkdir(parents=True)
+            write(backup, "2026-12-04", "backup-new")
+            plugin._ensure_runtime_item_index(base, bundled_path=bundled)
+            self.assertIn('"backup-new"', runtime.read_text(encoding="utf-8"))
+
     async def test_item_db_check_acknowledges_and_sends_result(self):
         class AdminEvent(FakeEvent):
             role = "admin"

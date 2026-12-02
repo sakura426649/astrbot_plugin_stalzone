@@ -327,7 +327,7 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-PLUGIN_VERSION = "1.17.1"
+PLUGIN_VERSION = "1.18.1"
 ARSENAL_CACHE_VERSION = 7
 PLUGIN_NAME = "astrbot_plugin_stalzone"
 PLUGIN_REPO = "sakura426649/astrbot_plugin_stalzone"
@@ -1013,9 +1013,12 @@ class StalzonePlugin(Star):
         data_dir = self._cache_dir()
         self._migrate_auto_update_default(data_dir)
         self._migrate_price_watch_low_power(data_dir)
+        runtime_index = self._ensure_runtime_item_index(data_dir)
         self.item_index = ItemIndex(
+            runtime_index,
             overrides_path=data_dir / "item_name_overrides.json",
             aliases_path=data_dir / "item_aliases.json",
+            details_path=Path(__file__).with_name("item_details.json"),
         )
         self.balance_history = BalanceHistory()
         self._auto_state_path = data_dir / "emission_auto_state.json"
@@ -1332,6 +1335,88 @@ class StalzonePlugin(Star):
                 "STALZONE background upload normalization failed",
                 exc_info=True,
             )
+
+    def _item_index_stamp(self, path: Path) -> tuple[float, str]:
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return 0.0, ""
+        if not isinstance(payload, dict) or not isinstance(
+            payload.get("items"), list
+        ):
+            return 0.0, ""
+        raw = str(payload.get("generated_at") or "").strip()
+        if raw:
+            try:
+                parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+                return parsed.timestamp(), raw
+            except ValueError:
+                pass
+        try:
+            return path.stat().st_mtime, raw
+        except OSError:
+            return 0.0, raw
+
+    def _ensure_runtime_item_index(
+        self,
+        data_dir: Path,
+        *,
+        bundled_path: Path | None = None,
+    ) -> Path:
+        """Keep the mutable index in plugin data, not in the update package.
+
+        The packaged ``item_index.json`` is replaced on every plugin update.
+        Runtime changes from ``/sz 检查`` must live in the data directory so an
+        update cannot silently roll new items back.  On first start, recover
+        the newest valid item index from existing backups when it is newer
+        than the bundled snapshot.
+        """
+        data_dir = Path(data_dir)
+        data_dir.mkdir(parents=True, exist_ok=True)
+        runtime = data_dir / "item_index.json"
+        bundled = Path(
+            bundled_path or Path(__file__).with_name("item_index.json")
+        )
+        if runtime.is_file():
+            bundled_stamp, _ = self._item_index_stamp(bundled)
+            runtime_stamp, _ = self._item_index_stamp(runtime)
+            if bundled_stamp > runtime_stamp:
+                shutil.copy2(bundled, runtime)
+                logger.info(
+                    "STALZONE bundled item index is newer; refreshed runtime index"
+                )
+            return runtime
+        candidates: list[Path] = []
+        if bundled.is_file():
+            candidates.append(bundled)
+        backup_root = data_dir / "item_db_backups"
+        try:
+            backups = sorted(
+                (
+                    path / "item_index.json"
+                    for path in backup_root.iterdir()
+                    if path.is_dir()
+                ),
+                key=lambda path: self._item_index_stamp(path)[0],
+                reverse=True,
+            )
+        except OSError:
+            backups = []
+        candidates.extend(path for path in backups if path.is_file())
+        if not candidates:
+            return runtime
+        source = max(candidates, key=lambda path: self._item_index_stamp(path)[0])
+        try:
+            shutil.copy2(source, runtime)
+            logger.info(
+                "STALZONE runtime item index initialized from %s",
+                source,
+            )
+        except OSError:
+            logger.warning(
+                "STALZONE runtime item index copy failed", exc_info=True
+            )
+        return runtime
 
     def _apply_card_background(self) -> Path:
         uploaded = self._uploaded_background_path()
@@ -6196,6 +6281,7 @@ class StalzonePlugin(Star):
                 index_path,
                 overrides_path=overrides_path,
                 aliases_path=aliases_path,
+                details_path=Path(__file__).with_name("item_details.json"),
             )
             self.item_index = new_index
             self._sc_item_keys.clear()
