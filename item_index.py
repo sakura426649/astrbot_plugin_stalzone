@@ -285,8 +285,14 @@ class ItemIndex:
         path: str | Path | None = None,
         overrides_path: str | Path | None = None,
         aliases_path: str | Path | None = None,
+        details_path: str | Path | None = None,
     ) -> None:
         self.path = Path(path) if path else Path(__file__).with_name("item_index.json")
+        self.details_path = (
+            Path(details_path)
+            if details_path
+            else self.path.with_name("item_details.json")
+        )
         self.overrides_path = (
             Path(overrides_path)
             if overrides_path
@@ -395,7 +401,7 @@ class ItemIndex:
         self.generated_at = str(payload.get("generated_at") or "")
 
     def _load_details(self) -> None:
-        path = self.path.with_name("item_details.json")
+        path = self.details_path
         try:
             payload = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):

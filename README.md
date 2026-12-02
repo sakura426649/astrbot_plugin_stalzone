@@ -7,7 +7,7 @@
 拍卖 · 风暴 · 玩家 · 战队 · 物品 · 候选卡 · 通行证计算
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.18.0-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.18.1-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -258,7 +258,7 @@
 
 指令会先立即回复「已开始检查物品库」并转入后台执行，下载和合并完成后单独发送结果，不会让指令一直卡在“正在下载核对”；同一时间只允许一个检查/更新任务，重复发送会提示任务正在进行。
 
-- 现有 `item_index.json` 里的中文名和 `source: supplemental` 历史条目会保留；
+- 现有 `item_index.json` 里的中文名和 `source: supplemental` 历史条目会保留；`/sz 检查` 现在把运行索引写在数据目录（`data/plugin_data/astrbot_plugin_stalzone/item_index.json`），插件包内的 `item_index.json` 只作为首次种子。之后更新插件不会覆盖已检查出的新物品；启动时若插件包索引生成日期更新，才会用新包替换运行索引，旧运行索引仍可从 `item_db_backups/` 恢复更早的数据；
 - 所有条目（包括已有中文）都会导出到 `data/plugin_data/astrbot_plugin_stalzone/item_name_overrides.json`；已有中文自动预填，官方新增未翻译条目留空；
 - 文件是带注释的 JSONC，每条后面附 `// en: 官方英文名 | key: 官方键值`；本身是英文、无需翻译的物品（如 AK-308）可直接留空；
 - 使用者可以直接修改任意已有中文，不必等它变成未翻译状态；

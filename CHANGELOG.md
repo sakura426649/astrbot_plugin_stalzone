@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.18.1 - 2026-12-02
+
+### Fixed
+
+- `/sz 检查` now stores the mutable item index in the plugin data directory instead of the plugin source directory. Updating the plugin package no longer overwrites locally discovered new items and rolls them back. Existing runtime data is recovered from `item_db_backups/` when possible, and a newer bundled index can still refresh an older runtime copy.
+
 ## 1.18.0 - 2026-12-02
 
 ### Added
