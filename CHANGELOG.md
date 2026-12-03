@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.20.1 - 2026-12-03
+
+### Fixed
+
+- Fixed the Arsenal background-refresh completion log: its format string had two placeholders but three arguments, which raised `TypeError` inside AstrBot's log handler after the snapshot had already been refreshed. Added a regression test that exercises a real logging handler.
+- Automatic storm-alert failures caused by an unavailable OneBot API now log a connection/adapter hint instead of the misleading group-membership hint.
+
 ## 1.20.0 - 2026-12-02
 
 ### Added

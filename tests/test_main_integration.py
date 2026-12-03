@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 import json
+import logging
 import re
 import sys
 import tempfile
@@ -2370,7 +2371,13 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
                 }
 
         plugin._make_client = lambda: HistoryClient()  # type: ignore[assignment]
-        await plugin._refresh_arsenal_snapshot()
+        # Use a real logger + capturing handler so a mismatched %-placeholder
+        # raises here instead of only in a deployed AstrBot process.
+        real_logger = logging.getLogger("stalzone.arsenal.test")
+        real_logger.handlers = []
+        with self.assertLogs(real_logger, level="INFO"):
+            with patch.object(main_module, "logger", real_logger):
+                await plugin._refresh_arsenal_snapshot()
         self.assertEqual(HistoryClient.calls, 1)
         self.assertEqual(plugin._arsenal_prices["test-item"]["price"], 130)
         self.assertTrue(plugin._arsenal_cache_path.exists())

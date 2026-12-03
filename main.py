@@ -333,7 +333,7 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-PLUGIN_VERSION = "1.20.0"
+PLUGIN_VERSION = "1.20.1"
 ARSENAL_CACHE_VERSION = 7
 PLUGIN_NAME = "astrbot_plugin_stalzone"
 PLUGIN_REPO = "sakura426649/astrbot_plugin_stalzone"
@@ -2647,14 +2647,22 @@ class StalzonePlugin(Star):
                     if result is False:
                         raise RuntimeError("send_message returned False")
                     sent.append(target)
-                except Exception:
+                except Exception as exc:
                     failed.append(target)
-                    logger.warning(
-                        "STALZONE automatic emission alert failed for %s; "
-                        "check the group number and whether the bot is in that group",
-                        target,
-                        exc_info=True,
-                    )
+                    if exc.__class__.__name__ == "ApiNotAvailable":
+                        logger.warning(
+                            "STALZONE automatic emission alert could not reach %s: "
+                            "OneBot API unavailable; check the adapter/account connection",
+                            target,
+                            exc_info=True,
+                        )
+                    else:
+                        logger.warning(
+                            "STALZONE automatic emission alert failed for %s; "
+                            "check the group number and whether the bot is in that group",
+                            target,
+                            exc_info=True,
+                        )
             return sent, failed
         finally:
             if image_path is not None:
@@ -3052,7 +3060,8 @@ class StalzonePlugin(Star):
             self._arsenal_cache_region = region
             self._save_arsenal_cache()
             logger.info(
-                "STALZONE arsenal snapshot updated: %d prices, %d resolved",
+                "STALZONE arsenal snapshot updated: %d prices, %d resolved, "
+                "%d auction items",
                 updated_count,
                 resolved_count,
                 sum(
