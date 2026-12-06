@@ -7,7 +7,7 @@
 拍卖 · 风暴 · 玩家 · 战队 · 物品 · 候选卡 · 通行证计算
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.20.2-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.20.3-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -446,7 +446,7 @@ Windows 下同样放在 `AstrBot/data/plugin_data/astrbot_plugin_stalzone/item_i
 
 `icons-full` 分支包含完整图标和预览图；`master` 只保留 836 个常用图标，保证插件市场能从源码归档正常构建。
 
-插件**不内置中文字体**（会明显增大安装包；市场小包需控制在 16 MiB 内，包内只带 Playfair Display Italic 署名体）。AstrBot 官方镜像通常已带 `/usr/share/fonts/astrbot/NotoSansSC-VF.ttf`，插件会自动扫描该目录及 Noto CJK、文泉驿等常见路径；也可以把字体放到任意位置后在配置 `font_path` 填写绝对路径，或设置环境变量 `STALZONE_FONT_PATH`。
+插件**不内置中文字体**（会明显增大安装包；市场小包需控制在 16 MiB 内，包内只带 Playfair Display Italic 署名体）。AstrBot 官方镜像通常已带 `/usr/share/fonts/astrbot/NotoSansSC-VF.ttf`，插件会自动扫描该目录及 Noto CJK、文泉驿等常见路径；也可以把字体放到任意位置后在配置 `font_path` 填写绝对路径，或设置环境变量 `STALZONE_FONT_PATH`。可变字体（如 `NotoSansSC-VF.ttf`）会自动固定到 **Regular 400**，避免默认 Thin/Light 字重导致文字过细；如果字体文件本身是静态 Thin，请改用 Regular 文件。
 
 Linux 容器如果缺少中文字体，安装 Noto CJK：
 

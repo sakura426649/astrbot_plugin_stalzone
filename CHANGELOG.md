@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.20.3 - 2026-12-06
+
+### Fixed
+
+- Variable CJK fonts (including AstrBot's `NotoSansSC-VF.ttf`) are now pinned to the Regular weight (400) via the font's variation axes. This prevents containers whose variable font defaults to Thin/Light from rendering overly thin cards. Static Regular fonts are preferred before variable fonts, and `font_path`/`STALZONE_FONT_PATH` still override detection.
+
 ## 1.20.2 - 2026-12-06
 
 ### Fixed

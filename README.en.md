@@ -7,7 +7,7 @@
 Auction · Emissions · Players · Clans · Items · Candidates · Season Pass
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.20.2-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.20.3-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -117,7 +117,7 @@ The WebUI groups settings under **API & region / Display & images / Query behavi
 | `render_mode` | `auto` | `auto`, `text` or `image` |
 | `auction_display_mode` | `aggregate` | `aggregate` (quantities grouped, 30-row limits) or `full` (render every fetched active lot, no aggregation/truncation) |
 | `auto_update` | `true` | Check GitHub Releases once at startup and again after 04:00 UTC+8 each day, then update automatically when a newer version exists |
-| `font_path` | empty | Optional CJK font path for Linux; auto-detects AstrBot `/usr/share/fonts/astrbot/NotoSansSC-VF.ttf`, Noto CJK, WenQuanYi and Microsoft YaHei |
+| `font_path` | empty | Optional CJK font path for Linux; auto-detects AstrBot `/usr/share/fonts/astrbot/NotoSansSC-VF.ttf`, Noto CJK, WenQuanYi and Microsoft YaHei. Variable fonts are pinned to Regular 400 |
 | `card_background` | `default` | Shared card wallpaper; choose one of the 16 bundled official wallpapers (`01`–`16`) |
 | `card_background_upload` | empty | Upload a custom background in the WebUI; only the newest upload is kept and replaces the previous file; jpg/png/webp; takes priority over presets |
 | `card_background_custom` | empty | Legacy custom background path (hidden fallback for old configs); ignored when an uploaded background exists |

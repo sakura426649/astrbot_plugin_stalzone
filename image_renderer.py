@@ -283,6 +283,20 @@ def _is_cjk_font_name(path: Path) -> bool:
     return any(hint in name for hint in CJK_FONT_NAME_HINTS)
 
 
+def _font_weight_rank(path: Path) -> int:
+    """Prefer Regular/Book static faces over Light/Thin before VF fallback."""
+    name = path.name.casefold()
+    if any(hint in name for hint in ("regular", "book", "normal")):
+        return 0
+    if "medium" in name:
+        return 1
+    if "bold" in name:
+        return 2
+    if "thin" in name or "light" in name:
+        return 4
+    return 3
+
+
 @lru_cache(maxsize=8)
 def _candidate_fonts_for(explicit_env: str) -> tuple[Path, ...]:
     """Build the CJK font search list once per process.
@@ -308,8 +322,10 @@ def _candidate_fonts_for(explicit_env: str) -> tuple[Path, ...]:
         )
     paths.extend(
         [
-            Path("/usr/share/fonts/astrbot/NotoSansSC-VF.ttf"),
             Path("/usr/share/fonts/astrbot/NotoSansSC-Regular.otf"),
+            Path("/usr/share/fonts/astrbot/NotoSansSC-Regular.ttf"),
+            Path("/usr/share/fonts/astrbot/NotoSansSC-Regular.ttc"),
+            Path("/usr/share/fonts/astrbot/NotoSansSC-VF.ttf"),
             Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"),
             Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"),
             Path("/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc"),
@@ -321,11 +337,12 @@ def _candidate_fonts_for(explicit_env: str) -> tuple[Path, ...]:
         ]
     )
     seen = {str(path) for path in paths}
+    discovered: list[Path] = []
     for directory in CJK_FONT_SEARCH_DIRS:
         try:
             if not directory.is_dir():
                 continue
-            for path in sorted(directory.rglob("*")):
+            for path in directory.rglob("*"):
                 if path.suffix.casefold() not in CJK_FONT_SUFFIXES:
                     continue
                 if not _is_cjk_font_name(path):
@@ -333,14 +350,78 @@ def _candidate_fonts_for(explicit_env: str) -> tuple[Path, ...]:
                 key = str(path)
                 if key not in seen:
                     seen.add(key)
-                    paths.append(path)
+                    discovered.append(path)
         except OSError:
             continue
+    paths.extend(
+        sorted(discovered, key=lambda path: (_font_weight_rank(path), str(path)))
+    )
     return tuple(paths)
 
 
 def _candidate_fonts() -> list[Path]:
     return list(_candidate_fonts_for(os.getenv("STALZONE_FONT_PATH", "").strip()))
+
+
+CJK_FONT_WEIGHT = 400
+
+
+def _axis_name(value: Any) -> str:
+    if isinstance(value, bytes):
+        try:
+            return value.decode("utf-8", "ignore").strip().casefold()
+        except Exception:
+            return ""
+    return str(value or "").strip().casefold()
+
+
+def _apply_regular_weight(font: Any) -> Any:
+    """Pin variable CJK fonts to Regular (400) instead of Thin/default axes."""
+    try:
+        axes = font.get_variation_axes()
+    except Exception:
+        return font
+    if not axes:
+        return font
+    values: list[Any] = []
+    saw_weight = False
+    for axis in axes:
+        if not isinstance(axis, dict):
+            return font
+        name = _axis_name(axis.get("name"))
+        default = axis.get("default", CJK_FONT_WEIGHT)
+        if name in {"weight", "wght"}:
+            saw_weight = True
+            minimum = axis.get("minimum", CJK_FONT_WEIGHT)
+            maximum = axis.get("maximum", CJK_FONT_WEIGHT)
+            try:
+                values.append(
+                    max(float(minimum), min(float(CJK_FONT_WEIGHT), float(maximum)))
+                )
+            except (TypeError, ValueError):
+                values.append(CJK_FONT_WEIGHT)
+        else:
+            values.append(default)
+    if not saw_weight:
+        return font
+    try:
+        font.set_variation_by_axes(values)
+        return font
+    except Exception:
+        pass
+    try:
+        for name in font.get_variation_names():
+            if _axis_name(name) in {"regular", "normal", "book"}:
+                font.set_variation_by_name(name)
+                return font
+    except Exception:
+        pass
+    return font
+
+
+def _load_font(path: Any, size: int | float) -> Any:
+    font = ImageFont.truetype(str(path), int(size))  # _font_loader_raw
+    return _apply_regular_weight(font)
 
 
 def find_cjk_font(explicit: str | None = None) -> Path | None:
@@ -352,7 +433,7 @@ def find_cjk_font(explicit: str | None = None) -> Path | None:
     for path in candidates:
         try:
             if path.is_file():
-                ImageFont.truetype(str(path), 24)
+                _load_font(str(path), 24)
                 return path
         except Exception:
             continue
@@ -447,7 +528,7 @@ def find_mono_font(font_path: str | Path | None = None) -> Path | None:
     for candidate in candidates:
         try:
             if candidate.is_file():
-                ImageFont.truetype(str(candidate), 12)
+                _load_font(str(candidate), 12)
                 return candidate
         except Exception:
             continue
@@ -483,7 +564,7 @@ def find_cjk_mono_font(font_path: str | Path | None = None) -> Path | None:
     for candidate in candidates:
         try:
             if candidate.is_file():
-                ImageFont.truetype(str(candidate), 13)
+                _load_font(str(candidate), 13)
                 return candidate
         except Exception:
             continue
@@ -496,7 +577,7 @@ def _find_artist_font(font_path: str | Path | None = None) -> Path | None:
     for path in _artist_font_candidates():
         try:
             if path.is_file():
-                ImageFont.truetype(str(path), 24)
+                _load_font(str(path), 24)
                 return path
         except Exception:
             continue
@@ -901,12 +982,12 @@ def render_text_card(
         return None
 
     try:
-        title_font = ImageFont.truetype(str(path), 34)
-        subtitle_font = ImageFont.truetype(str(path), 20)
-        section_font = ImageFont.truetype(str(path), 24)
-        body_font = ImageFont.truetype(str(path), 20)
-        footer_font = ImageFont.truetype(str(path), 16)
-        item_name_font = ImageFont.truetype(str(path), 30)
+        title_font = _load_font(str(path), 34)
+        subtitle_font = _load_font(str(path), 20)
+        section_font = _load_font(str(path), 24)
+        body_font = _load_font(str(path), 20)
+        footer_font = _load_font(str(path), 16)
+        item_name_font = _load_font(str(path), 30)
     except Exception:
         return None
 
@@ -1144,14 +1225,14 @@ def render_notice_card(
     display_path = _find_display_font(font_path) or path
     mono_path = find_mono_font(path)
     try:
-        eyebrow_font = ImageFont.truetype(str(mono_path or path), 13)
-        header_region_font = ImageFont.truetype(str(path), 13)
-        headline_font = ImageFont.truetype(str(display_path), 40)
-        meta_font = ImageFont.truetype(str(path), 15)
-        section_font = ImageFont.truetype(str(path), 14)
-        note_font = ImageFont.truetype(str(path), 20)
-        hint_font = ImageFont.truetype(str(path), 13)
-        footer_font = ImageFont.truetype(str(path), 13)
+        eyebrow_font = _load_font(str(mono_path or path), 13)
+        header_region_font = _load_font(str(path), 13)
+        headline_font = _load_font(str(display_path), 40)
+        meta_font = _load_font(str(path), 15)
+        section_font = _load_font(str(path), 14)
+        note_font = _load_font(str(path), 20)
+        hint_font = _load_font(str(path), 13)
+        footer_font = _load_font(str(path), 13)
     except Exception:
         return None
 
@@ -1188,11 +1269,11 @@ def render_notice_card(
 
     query_max_w = min(640, width - 2 * PAD - 150)
     query_size = 56
-    query_font = ImageFont.truetype(str(display_path), query_size)
+    query_font = _load_font(str(display_path), query_size)
     query_lines = _wrap(query, query_font, query_max_w)
     while len(query_lines) > 2 and query_size > 38:
         query_size -= 2
-        query_font = ImageFont.truetype(str(display_path), query_size)
+        query_font = _load_font(str(display_path), query_size)
         query_lines = _wrap(query, query_font, query_max_w)
     if len(query_lines) > 3:
         query_lines = query_lines[:3]
@@ -1221,7 +1302,7 @@ def render_notice_card(
         draw.text(
             (width - PAD, 76),
             str(view.get("watermark") or "RETRY"),
-            font=ImageFont.truetype(str(display_path), 130),
+            font=_load_font(str(display_path), 130),
             fill="#16222E",
             anchor="ra",
         )
@@ -1231,14 +1312,14 @@ def render_notice_card(
             draw.text(
                 (width - 404, 84),
                 watermark,
-                font=ImageFont.truetype(str(display_path), 190),
+                font=_load_font(str(display_path), 190),
                 fill="#16222E",
             )
         else:
             draw.text(
                 (width - PAD, 84),
                 watermark,
-                font=ImageFont.truetype(str(display_path), 120),
+                font=_load_font(str(display_path), 120),
                 fill="#16222E",
                 anchor="ra",
             )
@@ -1450,22 +1531,22 @@ def render_usage_card(
     display_path = _find_display_font(font_path) or font_file
     mono_path = find_mono_font(font_path) or font_file
     try:
-        title_font = ImageFont.truetype(str(display_path), 42)
-        watermark_font = ImageFont.truetype(str(display_path), 62)
-        eyebrow_font = ImageFont.truetype(str(mono_path), 13)
-        subtitle_font = ImageFont.truetype(str(font_file), 16)
-        label_font = ImageFont.truetype(str(font_file), 16)
-        label_en_font = ImageFont.truetype(str(mono_path), 11)
-        syntax_font = ImageFont.truetype(str(font_file), 25)
-        alias_font = ImageFont.truetype(str(font_file), 17)
-        body_font = ImageFont.truetype(str(font_file), 20)
-        param_name_font = ImageFont.truetype(str(font_file), 19)
-        param_desc_font = ImageFont.truetype(str(font_file), 19)
-        permission_font = ImageFont.truetype(str(font_file), 17)
-        example_font = ImageFont.truetype(str(font_file), 21)
-        small_font = ImageFont.truetype(str(font_file), 14)
-        tiny_font = ImageFont.truetype(str(font_file), 12)
-        footer_font = ImageFont.truetype(str(font_file), 15)
+        title_font = _load_font(str(display_path), 42)
+        watermark_font = _load_font(str(display_path), 62)
+        eyebrow_font = _load_font(str(mono_path), 13)
+        subtitle_font = _load_font(str(font_file), 16)
+        label_font = _load_font(str(font_file), 16)
+        label_en_font = _load_font(str(mono_path), 11)
+        syntax_font = _load_font(str(font_file), 25)
+        alias_font = _load_font(str(font_file), 17)
+        body_font = _load_font(str(font_file), 20)
+        param_name_font = _load_font(str(font_file), 19)
+        param_desc_font = _load_font(str(font_file), 19)
+        permission_font = _load_font(str(font_file), 17)
+        example_font = _load_font(str(font_file), 21)
+        small_font = _load_font(str(font_file), 14)
+        tiny_font = _load_font(str(font_file), 12)
+        footer_font = _load_font(str(font_file), 15)
     except Exception:
         return None
 
@@ -1999,7 +2080,7 @@ def _find_display_font(explicit: str | None = None) -> Path | None:
     for candidate in candidates:
         try:
             if candidate.is_file():
-                ImageFont.truetype(str(candidate), 24)
+                _load_font(str(candidate), 24)
                 return candidate
         except Exception:
             continue
@@ -2110,15 +2191,15 @@ def render_arsenal_card(
     if not entries:
         return None
     try:
-        title_font = ImageFont.truetype(str(display_file), 50)
-        subtitle_font = ImageFont.truetype(str(font_file), 19)
-        chip_font = ImageFont.truetype(str(font_file), 14)
-        head_font = ImageFont.truetype(str(font_file), 14)
-        name_font = ImageFont.truetype(str(font_file), 17)
-        sub_font = ImageFont.truetype(str(font_file), 11)
-        num_font = ImageFont.truetype(str(font_file), 15)
-        small_font = ImageFont.truetype(str(font_file), 12)
-        summary_name = ImageFont.truetype(str(font_file), 17)
+        title_font = _load_font(str(display_file), 50)
+        subtitle_font = _load_font(str(font_file), 19)
+        chip_font = _load_font(str(font_file), 14)
+        head_font = _load_font(str(font_file), 14)
+        name_font = _load_font(str(font_file), 17)
+        sub_font = _load_font(str(font_file), 11)
+        num_font = _load_font(str(font_file), 15)
+        small_font = _load_font(str(font_file), 12)
+        summary_name = _load_font(str(font_file), 17)
     except Exception:
         return None
 
@@ -2446,18 +2527,18 @@ def render_roadmap_card(
     display_file = _find_display_font(font_path) or font_file
     mono_file = find_mono_font(font_path) or font_file
     try:
-        eyebrow_font = ImageFont.truetype(str(mono_file), 12)
-        title_font = ImageFont.truetype(str(display_file), 44)
-        subtitle_font = ImageFont.truetype(str(font_file), 17)
-        chip_font = ImageFont.truetype(str(font_file), 12)
-        month_font = ImageFont.truetype(str(font_file), 26)
-        month_en_font = ImageFont.truetype(str(mono_file), 11)
-        event_font = ImageFont.truetype(str(font_file), 17)
-        event_sub_font = ImageFont.truetype(str(font_file), 12)
-        date_font = ImageFont.truetype(str(mono_file), 13)
-        badge_font = ImageFont.truetype(str(font_file), 11)
-        legend_font = ImageFont.truetype(str(font_file), 11)
-        note_font = ImageFont.truetype(str(font_file), 12)
+        eyebrow_font = _load_font(str(mono_file), 12)
+        title_font = _load_font(str(display_file), 44)
+        subtitle_font = _load_font(str(font_file), 17)
+        chip_font = _load_font(str(font_file), 12)
+        month_font = _load_font(str(font_file), 26)
+        month_en_font = _load_font(str(mono_file), 11)
+        event_font = _load_font(str(font_file), 17)
+        event_sub_font = _load_font(str(font_file), 12)
+        date_font = _load_font(str(mono_file), 13)
+        badge_font = _load_font(str(font_file), 11)
+        legend_font = _load_font(str(font_file), 11)
+        note_font = _load_font(str(font_file), 12)
     except Exception:
         return None
     # Grow the canvas if a future season has more rows than the current one.
@@ -2698,20 +2779,20 @@ def render_appraisal_card(
         row for row in (view.get("qualities") or []) if isinstance(row, dict)
     ]
     try:
-        title_font = ImageFont.truetype(str(display_file), 46)
-        eyebrow_font = ImageFont.truetype(str(font_file), 14)
-        name_font = ImageFont.truetype(str(font_file), 32)
-        subtitle_font = ImageFont.truetype(str(font_file), 18)
-        chip_font = ImageFont.truetype(str(font_file), 14)
-        hero_label_font = ImageFont.truetype(str(font_file), 14)
-        hero_value_font = ImageFont.truetype(str(font_file), 32)
-        hero_value_small = ImageFont.truetype(str(font_file), 25)
-        section_font = ImageFont.truetype(str(font_file), 20)
-        head_font = ImageFont.truetype(str(font_file), 14)
-        body_font = ImageFont.truetype(str(font_file), 18)
-        row_font = ImageFont.truetype(str(font_file), 16)
-        note_font = ImageFont.truetype(str(font_file), 14)
-        footer_font = ImageFont.truetype(str(font_file), 15)
+        title_font = _load_font(str(display_file), 46)
+        eyebrow_font = _load_font(str(font_file), 14)
+        name_font = _load_font(str(font_file), 32)
+        subtitle_font = _load_font(str(font_file), 18)
+        chip_font = _load_font(str(font_file), 14)
+        hero_label_font = _load_font(str(font_file), 14)
+        hero_value_font = _load_font(str(font_file), 32)
+        hero_value_small = _load_font(str(font_file), 25)
+        section_font = _load_font(str(font_file), 20)
+        head_font = _load_font(str(font_file), 14)
+        body_font = _load_font(str(font_file), 18)
+        row_font = _load_font(str(font_file), 16)
+        note_font = _load_font(str(font_file), 14)
+        footer_font = _load_font(str(font_file), 15)
     except Exception:
         return None
 
@@ -3162,17 +3243,17 @@ def render_watch_list_card(
     page = max(1, int(view.get("page") or 1))
     pages = max(1, int(view.get("pages") or 1))
     try:
-        eyebrow_font = ImageFont.truetype(str(font_file), 15)
-        title_font = ImageFont.truetype(str(font_file), 44)
-        subtitle_font = ImageFont.truetype(str(font_file), 19)
-        chip_font = ImageFont.truetype(str(font_file), 15)
-        user_font = ImageFont.truetype(str(font_file), 30)
-        badge_font = ImageFont.truetype(str(font_file), 18)
-        row_font = ImageFont.truetype(str(font_file), 30)
-        target_font = ImageFont.truetype(str(font_file), 30)
-        quality_font = ImageFont.truetype(str(font_file), 19)
-        small_font = ImageFont.truetype(str(font_file), 20)
-        footer_font = ImageFont.truetype(str(font_file), 15)
+        eyebrow_font = _load_font(str(font_file), 15)
+        title_font = _load_font(str(font_file), 44)
+        subtitle_font = _load_font(str(font_file), 19)
+        chip_font = _load_font(str(font_file), 15)
+        user_font = _load_font(str(font_file), 30)
+        badge_font = _load_font(str(font_file), 18)
+        row_font = _load_font(str(font_file), 30)
+        target_font = _load_font(str(font_file), 30)
+        quality_font = _load_font(str(font_file), 19)
+        small_font = _load_font(str(font_file), 20)
+        footer_font = _load_font(str(font_file), 15)
     except Exception:
         return None
 
@@ -3397,14 +3478,14 @@ def render_watch_action_card(
     if font_file is None:
         return None
     try:
-        eyebrow_font = ImageFont.truetype(str(font_file), 14)
-        title_font = ImageFont.truetype(str(font_file), 42)
-        badge_font = ImageFont.truetype(str(font_file), 15)
-        item_font = ImageFont.truetype(str(font_file), 40)
-        label_font = ImageFont.truetype(str(font_file), 15)
-        value_font = ImageFont.truetype(str(font_file), 28)
-        body_font = ImageFont.truetype(str(font_file), 18)
-        footer_font = ImageFont.truetype(str(font_file), 14)
+        eyebrow_font = _load_font(str(font_file), 14)
+        title_font = _load_font(str(font_file), 42)
+        badge_font = _load_font(str(font_file), 15)
+        item_font = _load_font(str(font_file), 40)
+        label_font = _load_font(str(font_file), 15)
+        value_font = _load_font(str(font_file), 28)
+        body_font = _load_font(str(font_file), 18)
+        footer_font = _load_font(str(font_file), 14)
     except Exception:
         return None
     margin = 52
@@ -3562,16 +3643,16 @@ def render_watch_created_card(
         return None
     display_file = _find_display_font(font_path) or font_file
     try:
-        eyebrow_font = ImageFont.truetype(str(font_file), 14)
-        title_font = ImageFont.truetype(str(font_file), 42)
-        subtitle_font = ImageFont.truetype(str(font_file), 17)
-        item_font = ImageFont.truetype(str(font_file), 40)
-        chip_font = ImageFont.truetype(str(font_file), 15)
-        target_label_font = ImageFont.truetype(str(font_file), 15)
-        target_font = ImageFont.truetype(str(font_file), 44)
-        body_font = ImageFont.truetype(str(font_file), 18)
-        small_font = ImageFont.truetype(str(font_file), 14)
-        footer_font = ImageFont.truetype(str(font_file), 14)
+        eyebrow_font = _load_font(str(font_file), 14)
+        title_font = _load_font(str(font_file), 42)
+        subtitle_font = _load_font(str(font_file), 17)
+        item_font = _load_font(str(font_file), 40)
+        chip_font = _load_font(str(font_file), 15)
+        target_label_font = _load_font(str(font_file), 15)
+        target_font = _load_font(str(font_file), 44)
+        body_font = _load_font(str(font_file), 18)
+        small_font = _load_font(str(font_file), 14)
+        footer_font = _load_font(str(font_file), 14)
     except Exception:
         return None
 
@@ -3754,19 +3835,19 @@ def render_watch_alert_card(
         return None
     display_file = _find_display_font(font_path) or font_file
     try:
-        eyebrow_font = ImageFont.truetype(str(font_file), 14)
-        badge_font = ImageFont.truetype(str(font_file), 16)
-        title_font = ImageFont.truetype(str(display_file), 44)
-        subtitle_font = ImageFont.truetype(str(font_file), 17)
-        item_font = ImageFont.truetype(str(font_file), 44)
-        chip_font = ImageFont.truetype(str(font_file), 15)
-        region_font = ImageFont.truetype(str(font_file), 24)
-        price_label_font = ImageFont.truetype(str(font_file), 16)
-        price_font = ImageFont.truetype(str(font_file), 44)
-        value_font = ImageFont.truetype(str(font_file), 44)
-        note_font = ImageFont.truetype(str(font_file), 18)
-        small_font = ImageFont.truetype(str(font_file), 14)
-        footer_font = ImageFont.truetype(str(font_file), 14)
+        eyebrow_font = _load_font(str(font_file), 14)
+        badge_font = _load_font(str(font_file), 16)
+        title_font = _load_font(str(display_file), 44)
+        subtitle_font = _load_font(str(font_file), 17)
+        item_font = _load_font(str(font_file), 44)
+        chip_font = _load_font(str(font_file), 15)
+        region_font = _load_font(str(font_file), 24)
+        price_label_font = _load_font(str(font_file), 16)
+        price_font = _load_font(str(font_file), 44)
+        value_font = _load_font(str(font_file), 44)
+        note_font = _load_font(str(font_file), 18)
+        small_font = _load_font(str(font_file), 14)
+        footer_font = _load_font(str(font_file), 14)
     except Exception:
         return None
 
@@ -3872,15 +3953,15 @@ def render_watch_alert_card(
     target_room = (width - margin - 24) - (margin + 450) - 14
     font_size = 44
     while font_size > 24:
-        probe = ImageFont.truetype(str(font_file), font_size)
+        probe = _load_font(str(font_file), font_size)
         if (
             probe.getlength(price_text) <= price_room
             and probe.getlength(target_text) <= target_room
         ):
             break
         font_size -= 2
-    price_font = ImageFont.truetype(str(font_file), font_size)
-    value_font = ImageFont.truetype(str(font_file), font_size)
+    price_font = _load_font(str(font_file), font_size)
+    value_font = _load_font(str(font_file), font_size)
     draw.text((margin + 26, hero_y + 46), price_text, font=price_font, fill=accent)
     draw.line((margin + 420, hero_y + 24, margin + 420, hero_y + 136), fill="#33465A", width=1)
     draw.text((margin + 450, hero_y + 22), "目标价", font=price_label_font, fill=muted)
@@ -3970,16 +4051,16 @@ def render_emission_alert_card(
         return None
     draw = ImageDraw.Draw(canvas)
     try:
-        header_font = ImageFont.truetype(str(path), 32)
-        kicker_font = ImageFont.truetype(str(path), 15)
-        headline_font = ImageFont.truetype(str(path), 66)
-        clock_font = ImageFont.truetype(str(path), 118)
-        sub_font = ImageFont.truetype(str(path), 21)
-        small_font = ImageFont.truetype(str(path), 16)
-        chip_font = ImageFont.truetype(str(path), 18)
-        action_font = ImageFont.truetype(str(path), 27)
-        artifact_font = ImageFont.truetype(str(path), 20)
-        tip_font = ImageFont.truetype(str(path), 14)
+        header_font = _load_font(str(path), 32)
+        kicker_font = _load_font(str(path), 15)
+        headline_font = _load_font(str(path), 66)
+        clock_font = _load_font(str(path), 118)
+        sub_font = _load_font(str(path), 21)
+        small_font = _load_font(str(path), 16)
+        chip_font = _load_font(str(path), 18)
+        action_font = _load_font(str(path), 27)
+        artifact_font = _load_font(str(path), 20)
+        tip_font = _load_font(str(path), 14)
     except Exception:
         return None
 
@@ -4117,14 +4198,14 @@ def render_emission_card(
     draw = ImageDraw.Draw(canvas)
 
     try:
-        header_font = ImageFont.truetype(str(path), 32)
-        sub_font = ImageFont.truetype(str(path), 19)
-        kicker_font = ImageFont.truetype(str(path), 15)
-        chip_font = ImageFont.truetype(str(path), 21)
-        label_font = ImageFont.truetype(str(path), 54)
-        detail_font = ImageFont.truetype(str(path), 22)
-        small_font = ImageFont.truetype(str(path), 16)
-        value_font = ImageFont.truetype(str(path), 18)
+        header_font = _load_font(str(path), 32)
+        sub_font = _load_font(str(path), 19)
+        kicker_font = _load_font(str(path), 15)
+        chip_font = _load_font(str(path), 21)
+        label_font = _load_font(str(path), 54)
+        detail_font = _load_font(str(path), 22)
+        small_font = _load_font(str(path), 16)
+        value_font = _load_font(str(path), 18)
     except Exception:
         return None
 
@@ -4198,11 +4279,11 @@ def render_emission_card(
     time_size = 118
     max_time_width = width - pad * 2 - 80
     while time_size > 54:
-        time_font = ImageFont.truetype(str(path), time_size)
+        time_font = _load_font(str(path), time_size)
         if draw.textlength(elapsed, font=time_font) <= max_time_width:
             break
         time_size -= 4
-    time_font = ImageFont.truetype(str(path), time_size)
+    time_font = _load_font(str(path), time_size)
     time_y = 358
     if ImageFilter is not None:
         halo_mask = Image.new("L", (width, height), 0)
@@ -4324,14 +4405,14 @@ def render_help_card(
     ):
         return None
     try:
-        title_font = ImageFont.truetype(str(font_file), 64)
-        subtitle_font = ImageFont.truetype(str(font_file), 24)
-        chip_font = ImageFont.truetype(str(font_file), 19)
-        tag_font = ImageFont.truetype(str(font_file), 18)
-        command_font = ImageFont.truetype(str(font_file), 23)
-        desc_font = ImageFont.truetype(str(font_file), 19)
-        index_font = ImageFont.truetype(str(font_file), 40)
-        small_font = ImageFont.truetype(str(font_file), 17)
+        title_font = _load_font(str(font_file), 64)
+        subtitle_font = _load_font(str(font_file), 24)
+        chip_font = _load_font(str(font_file), 19)
+        tag_font = _load_font(str(font_file), 18)
+        command_font = _load_font(str(font_file), 23)
+        desc_font = _load_font(str(font_file), 19)
+        index_font = _load_font(str(font_file), 40)
+        small_font = _load_font(str(font_file), 17)
     except Exception:
         return None
 
@@ -4573,9 +4654,9 @@ def _draw_signature(
     if art_path is None and name_path is None:
         return y
     try:
-        art_font = ImageFont.truetype(str(art_path or name_path), 28)
+        art_font = _load_font(str(art_path or name_path), 28)
         name_font = (
-            ImageFont.truetype(str(name_path), 19)
+            _load_font(str(name_path), 19)
             if name_path is not None
             else fallback_font
         )
@@ -4593,7 +4674,7 @@ def _draw_signature(
         tip_font = None
         for size in (15, 14):
             try:
-                tip_font = ImageFont.truetype(str(name_path or art_path), size)
+                tip_font = _load_font(str(name_path or art_path), size)
                 break
             except Exception:
                 continue
@@ -4702,12 +4783,12 @@ def _profile_bio_layout(
     art_path = (cjk_mono_path or mono_path) if has_cjk else mono_path
     if art_like and art_path is not None:
         size = 13
-        font = ImageFont.truetype(str(art_path), size)
+        font = _load_font(str(art_path), size)
         while size > 8 and max(
             (font.getlength(line) for line in plain_lines), default=0
         ) > max_width:
             size -= 1
-            font = ImageFont.truetype(str(art_path), size)
+            font = _load_font(str(art_path), size)
         line_h = size + 4
     elif art_like:
         font = body_font
@@ -4769,24 +4850,24 @@ def render_profile_card(
     mono_path = find_mono_font(path)
     cjk_mono_path = find_cjk_mono_font(path)
     try:
-        title_font = ImageFont.truetype(str(display_path), 37)
-        section_font = ImageFont.truetype(str(path), 21)
-        body_font = ImageFont.truetype(str(path), 20)
-        small_font = ImageFont.truetype(str(path), 15)
-        label_font = ImageFont.truetype(str(path), 13)
-        chip_font = ImageFont.truetype(str(path), 14)
-        metric_font = ImageFont.truetype(str(path), 17)
-        score_font = ImageFont.truetype(str(display_path), 54)
-        hero_score_font = ImageFont.truetype(str(display_path), 48)
-        pvp_label_font = ImageFont.truetype(str(display_path), 18)
-        meta_label_font = ImageFont.truetype(str(path), 16)
-        meta_value_font = ImageFont.truetype(str(path), 17)
-        combat_label_font = ImageFont.truetype(str(path), 18)
-        combat_value_font = ImageFont.truetype(str(path), 20)
-        stat_label_font = ImageFont.truetype(str(path), 18)
-        stat_value_font = ImageFont.truetype(str(path), 19)
-        achievement_font = ImageFont.truetype(str(path), 16)
-        mono_font = ImageFont.truetype(str(mono_path or path), 14)
+        title_font = _load_font(str(display_path), 37)
+        section_font = _load_font(str(path), 21)
+        body_font = _load_font(str(path), 20)
+        small_font = _load_font(str(path), 15)
+        label_font = _load_font(str(path), 13)
+        chip_font = _load_font(str(path), 14)
+        metric_font = _load_font(str(path), 17)
+        score_font = _load_font(str(display_path), 54)
+        hero_score_font = _load_font(str(display_path), 48)
+        pvp_label_font = _load_font(str(display_path), 18)
+        meta_label_font = _load_font(str(path), 16)
+        meta_value_font = _load_font(str(path), 17)
+        combat_label_font = _load_font(str(path), 18)
+        combat_value_font = _load_font(str(path), 20)
+        stat_label_font = _load_font(str(path), 18)
+        stat_value_font = _load_font(str(path), 19)
+        achievement_font = _load_font(str(path), 16)
+        mono_font = _load_font(str(mono_path or path), 14)
     except Exception:
         return None
 
@@ -4871,7 +4952,7 @@ def render_profile_card(
     name_font = title_font
     while name_size > 22 and name_font.getlength(raw_name) > left_w - 34:
         name_size -= 1
-        name_font = ImageFont.truetype(str(display_path), name_size)
+        name_font = _load_font(str(display_path), name_size)
     draw.text(
         (left_x + left_w // 2, rail_top + 218),
         _fit_text(draw, raw_name, name_font, left_w - 34),
@@ -4918,7 +4999,7 @@ def render_profile_card(
     if achievements:
         _draw_section_heading(
             draw, left_x + 24, ach_y, "展示成就 / ACHIEVEMENTS",
-            ImageFont.truetype(str(path), 15), "#FFD166",
+            _load_font(str(path), 15), "#FFD166",
         )
         cy = ach_y + 30
         for item in achievements:
@@ -5054,14 +5135,14 @@ def render_diag_card(
     mono_path = find_mono_font(path)
     display_path = _find_display_font(font_path) or path
     try:
-        title_font = ImageFont.truetype(str(display_path), 34)
-        section_font = ImageFont.truetype(str(path), 20)
-        body_font = ImageFont.truetype(str(path), 15)
-        label_font = ImageFont.truetype(str(path), 13)
-        small_font = ImageFont.truetype(str(path), 12)
-        mono_font = ImageFont.truetype(str(mono_path or path), 12)
-        metric_font = ImageFont.truetype(str(display_path), 31)
-        chip_font = ImageFont.truetype(str(path), 13)
+        title_font = _load_font(str(display_path), 34)
+        section_font = _load_font(str(path), 20)
+        body_font = _load_font(str(path), 15)
+        label_font = _load_font(str(path), 13)
+        small_font = _load_font(str(path), 12)
+        mono_font = _load_font(str(mono_path or path), 12)
+        metric_font = _load_font(str(display_path), 31)
+        chip_font = _load_font(str(path), 13)
     except Exception:
         return None
 
@@ -5249,21 +5330,21 @@ def render_pass_card(
     display_path = _find_display_font(font_path) or path
     mono_path = find_mono_font(path)
     try:
-        title_font = ImageFont.truetype(str(display_path), 34)
-        body_font = ImageFont.truetype(str(path), 16)
-        block_title = ImageFont.truetype(str(path), 20)
-        medium_title = ImageFont.truetype(str(path), 17)
-        medium_note = ImageFont.truetype(str(path), 12)
-        range_font = ImageFont.truetype(str(path), 14)
-        tier_font = ImageFont.truetype(str(path), 12)
-        final_font = ImageFont.truetype(str(display_path), 28)
-        chip_font = ImageFont.truetype(str(path), 13)
-        note_font = ImageFont.truetype(str(path), 13)
-        detail_label = ImageFont.truetype(str(path), 13)
-        detail_value = ImageFont.truetype(str(display_path), 23)
-        detail_sub = ImageFont.truetype(str(path), 12)
-        small_font = ImageFont.truetype(str(path), 12)
-        mono_font = ImageFont.truetype(str(mono_path or path), 12)
+        title_font = _load_font(str(display_path), 34)
+        body_font = _load_font(str(path), 16)
+        block_title = _load_font(str(path), 20)
+        medium_title = _load_font(str(path), 17)
+        medium_note = _load_font(str(path), 12)
+        range_font = _load_font(str(path), 14)
+        tier_font = _load_font(str(path), 12)
+        final_font = _load_font(str(display_path), 28)
+        chip_font = _load_font(str(path), 13)
+        note_font = _load_font(str(path), 13)
+        detail_label = _load_font(str(path), 13)
+        detail_value = _load_font(str(display_path), 23)
+        detail_sub = _load_font(str(path), 12)
+        small_font = _load_font(str(path), 12)
+        mono_font = _load_font(str(mono_path or path), 12)
     except Exception:
         return None
 
@@ -5641,17 +5722,17 @@ def render_candidate_card(
     draw = ImageDraw.Draw(canvas)
 
     try:
-        title_font = ImageFont.truetype(str(title_path), 36)
-        subtitle_font = ImageFont.truetype(str(body_path), 19)
-        hint_font = ImageFont.truetype(str(body_path), 17)
-        chip_font = ImageFont.truetype(str(body_path), 16)
-        index_font = ImageFont.truetype(str(title_path), 54)
-        index_font_small = ImageFont.truetype(str(title_path), 44)
-        name_font = ImageFont.truetype(str(title_path), 26)
-        detail_font = ImageFont.truetype(str(body_path), 16)
-        meta_font = ImageFont.truetype(str(body_path), 14)
-        footer_font = ImageFont.truetype(str(body_path), 15)
-        placeholder_font = ImageFont.truetype(str(body_path), 15)
+        title_font = _load_font(str(title_path), 36)
+        subtitle_font = _load_font(str(body_path), 19)
+        hint_font = _load_font(str(body_path), 17)
+        chip_font = _load_font(str(body_path), 16)
+        index_font = _load_font(str(title_path), 54)
+        index_font_small = _load_font(str(title_path), 44)
+        name_font = _load_font(str(title_path), 26)
+        detail_font = _load_font(str(body_path), 16)
+        meta_font = _load_font(str(body_path), 14)
+        footer_font = _load_font(str(body_path), 15)
+        placeholder_font = _load_font(str(body_path), 15)
     except Exception:
         return None
 
@@ -5836,12 +5917,12 @@ def render_auction_card(
     if path is None:
         return None
     try:
-        title_font = ImageFont.truetype(str(path), 34)
-        subtitle_font = ImageFont.truetype(str(path), 19)
-        head_font = ImageFont.truetype(str(path), 19)
-        body_font = ImageFont.truetype(str(path), 19)
-        small_font = ImageFont.truetype(str(path), 16)
-        group_font = ImageFont.truetype(str(path), 21)
+        title_font = _load_font(str(path), 34)
+        subtitle_font = _load_font(str(path), 19)
+        head_font = _load_font(str(path), 19)
+        body_font = _load_font(str(path), 19)
+        small_font = _load_font(str(path), 16)
+        group_font = _load_font(str(path), 21)
     except Exception:
         return None
 
@@ -5850,7 +5931,7 @@ def render_auction_card(
     if view.get("empty"):
         width = 760
         try:
-            empty_font = ImageFont.truetype(str(path), 28)
+            empty_font = _load_font(str(path), 28)
         except Exception:
             empty_font = body_font
         y = 190
@@ -6180,7 +6261,7 @@ def render_auction_card(
         return None
     draw = ImageDraw.Draw(image)
     try:
-        badge_font = ImageFont.truetype(str(path), 14)
+        badge_font = _load_font(str(path), 14)
     except Exception:
         badge_font = small_font
 

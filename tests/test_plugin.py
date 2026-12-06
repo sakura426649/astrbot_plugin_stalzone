@@ -94,6 +94,7 @@ from formatters import (  # noqa: E402
 )
 from image_renderer import (  # noqa: E402
     STAT_GREEN,
+    _apply_regular_weight,
     _candidate_fonts,
     _is_cjk_font_name,
     render_appraisal_card,
@@ -3375,6 +3376,42 @@ class FontDetectionTests(unittest.TestCase):
             "/usr/share/fonts/astrbot/NotoSansSC-VF.ttf",
             paths,
         )
+
+    def test_variable_font_is_pinned_to_regular_weight(self):
+        class FakeVariableFont:
+            def __init__(self):
+                self.values = None
+                self.by_name = None
+
+            def get_variation_axes(self):
+                return [
+                    {
+                        "name": b"Weight",
+                        "minimum": 100,
+                        "maximum": 900,
+                        "default": 100,
+                    },
+                    {
+                        "name": b"Width",
+                        "minimum": 75,
+                        "maximum": 100,
+                        "default": 100,
+                    },
+                ]
+
+            def set_variation_by_axes(self, values):
+                self.values = values
+
+            def set_variation_by_name(self, name):
+                self.by_name = name
+
+            def get_variation_names(self):
+                return [b"Thin", b"Regular"]
+
+        fake = FakeVariableFont()
+        _apply_regular_weight(fake)
+        self.assertEqual(fake.values, [400.0, 100])
+        self.assertIsNone(fake.by_name)
 
     def test_cjk_font_name_filter(self):
         self.assertTrue(_is_cjk_font_name(Path("NotoSansSC-VF.ttf")))
