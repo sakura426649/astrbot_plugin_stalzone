@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>字体渲染预览</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="hero">
+      <div>
+        <p class="eyebrow">STALZONE / FONT</p>
+        <h1>字体渲染预览</h1>
+        <p class="lede">
+          调整字号缩放和字体粗细，保存后下一次出图生效，并清理旧字号生成的帮助图/说明图缓存。
+          粗细只对可变字体生效；静态字体需要换用对应字重文件。
+        </p>
+      </div>
+      <div class="toolbar">
+        <button id="save" class="button accent" type="button">保存并清理缓存</button>
+      </div>
+    </header>
+
+    <section class="controls" aria-label="字体参数">
+      <label class="field">
+        <span>字号缩放</span>
+        <select id="scale"></select>
+      </label>
+      <label class="field">
+        <span>字体粗细</span>
+        <select id="weight"></select>
+      </label>
+      <div id="fontinfo" class="meta">正在读取字体信息…</div>
+    </section>
+
+    <p id="status" class="status" role="status">正在加载预览…</p>
+
+    <main class="preview-card">
+      <div class="preview-head">
+        <span>实时预览</span>
+        <span class="preview-meta">使用当前卡片背景与字体设置</span>
+      </div>
+      <div class="preview-wrap">
+        <img id="preview" alt="字体渲染预览" />
+      </div>
+    </main>
+
+    <footer class="foot">
+      提示：字号过大会让部分长名称换行或截断；保存后旧的帮助图和说明图缓存会被删除。QQ 群内实际观感以发送的卡片为准。
+    </footer>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

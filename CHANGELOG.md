@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.22.0 - 2026-12-06
+
+### Added
+
+- Added `font_scale` (90/100/110/120%) and `font_weight` (300–700) configuration, plus a WebUI **Font rendering preview** plugin page with live sample cards. Saving or changing these settings deletes cached help/usage cards rendered with the old font, and the next render uses the new scale/weight. Variable fonts follow the selected weight; static fonts need a matching weight file.
+
 ## 1.21.0 - 2026-12-06
 
 ### Changed

@@ -82,6 +82,44 @@
         "default": "",
         "hint": "Linux 无中文字体时填写；留空会自动检查 /usr/share/fonts/astrbot/NotoSansSC-VF.ttf、Noto CJK、文泉驿、微软雅黑等常见路径。可变字体会自动固定到 Regular 400。"
       },
+      "font_scale": {
+        "description": "字体字号缩放",
+        "type": "string",
+        "options": [
+          "0.90",
+          "1.00",
+          "1.10",
+          "1.20"
+        ],
+        "labels": [
+          "90% 小",
+          "100% 标准",
+          "110% 大",
+          "120% 特大"
+        ],
+        "default": "1.00",
+        "hint": "全局缩放所有卡片文字；过大会导致换行/截断，建议先用插件页「字体预览」查看。"
+      },
+      "font_weight": {
+        "description": "字体粗细",
+        "type": "string",
+        "options": [
+          "300",
+          "400",
+          "500",
+          "600",
+          "700"
+        ],
+        "labels": [
+          "细 300",
+          "常规 400",
+          "中等 500",
+          "半粗 600",
+          "粗 700"
+        ],
+        "default": "400",
+        "hint": "仅对可变字体生效（AstrBot 的 NotoSansSC-VF）；静态字体需换用对应字重文件。"
+      },
       "card_background": {
         "description": "全局卡片背景",
         "type": "string",

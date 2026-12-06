@@ -364,6 +364,44 @@ def _candidate_fonts() -> list[Path]:
 
 
 CJK_FONT_WEIGHT = 400
+FONT_WEIGHT = CJK_FONT_WEIGHT
+FONT_SCALE = 1.0
+FONT_SCALE_MIN = 0.80
+FONT_SCALE_MAX = 1.30
+FONT_WEIGHT_MIN = 100
+FONT_WEIGHT_MAX = 900
+
+
+def font_scale() -> float:
+    return FONT_SCALE
+
+
+def font_weight() -> int:
+    return FONT_WEIGHT
+
+
+def font_settings_signature() -> str:
+    return f"{FONT_SCALE:.2f}|{FONT_WEIGHT}"
+
+
+def set_font_scale(value: Any) -> float:
+    global FONT_SCALE
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        number = 1.0
+    FONT_SCALE = max(FONT_SCALE_MIN, min(FONT_SCALE_MAX, number))
+    return FONT_SCALE
+
+
+def set_font_weight(value: Any) -> int:
+    global FONT_WEIGHT
+    try:
+        number = int(round(float(value)))
+    except (TypeError, ValueError):
+        number = CJK_FONT_WEIGHT
+    FONT_WEIGHT = max(FONT_WEIGHT_MIN, min(FONT_WEIGHT_MAX, number))
+    return FONT_WEIGHT
 
 
 def _axis_name(value: Any) -> str:
@@ -389,17 +427,17 @@ def _apply_regular_weight(font: Any) -> Any:
         if not isinstance(axis, dict):
             return font
         name = _axis_name(axis.get("name"))
-        default = axis.get("default", CJK_FONT_WEIGHT)
+        default = axis.get("default", FONT_WEIGHT)
         if name in {"weight", "wght"}:
             saw_weight = True
-            minimum = axis.get("minimum", CJK_FONT_WEIGHT)
-            maximum = axis.get("maximum", CJK_FONT_WEIGHT)
+            minimum = axis.get("minimum", FONT_WEIGHT)
+            maximum = axis.get("maximum", FONT_WEIGHT)
             try:
                 values.append(
-                    max(float(minimum), min(float(CJK_FONT_WEIGHT), float(maximum)))
+                    max(float(minimum), min(float(FONT_WEIGHT), float(maximum)))
                 )
             except (TypeError, ValueError):
-                values.append(CJK_FONT_WEIGHT)
+                values.append(FONT_WEIGHT)
         else:
             values.append(default)
     if not saw_weight:
@@ -420,7 +458,8 @@ def _apply_regular_weight(font: Any) -> Any:
 
 
 def _load_font(path: Any, size: int | float) -> Any:
-    font = ImageFont.truetype(str(path), int(size))  # _font_loader_raw
+    scaled = max(1, int(round(int(size) * FONT_SCALE)))
+    font = ImageFont.truetype(str(path), scaled)  # _font_loader_raw
     return _apply_regular_weight(font)
 
 

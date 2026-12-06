@@ -117,6 +117,9 @@ try:  # Package import (normal AstrBot plugin loading).
         card_background_path,
         card_background_stamp,
         find_cjk_font,
+        font_scale,
+        font_settings_signature,
+        font_weight,
         render_appraisal_card,
         render_arsenal_card,
         render_auction_card,
@@ -138,6 +141,8 @@ try:  # Package import (normal AstrBot plugin loading).
         render_watch_list_card,
         set_background_crops,
         set_card_background,
+        set_font_scale,
+        set_font_weight,
         set_creator_watermark_hidden,
     )
     from .item_index import (
@@ -248,6 +253,9 @@ except ImportError:  # Direct execution / flat import fallback.
         card_background_stamp,
         faction_icon_path,
         find_cjk_font,
+        font_scale,
+        font_settings_signature,
+        font_weight,
         render_appraisal_card,
         render_arsenal_card,
         render_auction_card,
@@ -268,6 +276,8 @@ except ImportError:  # Direct execution / flat import fallback.
         render_watch_list_card,
         set_background_crops,
         set_card_background,
+        set_font_scale,
+        set_font_weight,
         set_creator_watermark_hidden,
     )
     from item_index import (  # type: ignore[no-redef]
@@ -333,7 +343,7 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-PLUGIN_VERSION = "1.21.0"
+PLUGIN_VERSION = "1.22.0"
 ARSENAL_CACHE_VERSION = 7
 PLUGIN_NAME = "astrbot_plugin_stalzone"
 PLUGIN_REPO = "sakura426649/astrbot_plugin_stalzone"
@@ -356,6 +366,8 @@ CONFIG_PATHS = {
     "api_base": ("api", "api_base"),
     "render_mode": ("display", "render_mode"),
     "font_path": ("display", "font_path"),
+    "font_scale": ("display", "font_scale"),
+    "font_weight": ("display", "font_weight"),
     "card_background": ("display", "card_background"),
     "card_background_upload": ("display", "card_background_upload"),
     "card_background_custom": ("display", "card_background_custom"),
@@ -388,6 +400,8 @@ CONFIG_DEFAULTS = {
     "api_base": "https://eapi.stalzone.com",
     "render_mode": "auto",
     "font_path": "",
+    "font_scale": "1.00",
+    "font_weight": "400",
     "card_background": "default",
     "card_background_upload": [],
     "card_background_custom": "",
@@ -1046,6 +1060,9 @@ class StalzonePlugin(Star):
         self._item_db_sync_task: asyncio.Task | None = None
         self._arsenal_items_path = Path(__file__).with_name("arsenal_items.json")
         self._roadmap_path = Path(__file__).with_name("roadmap.json")
+        self._font_settings_marker = data_dir / "font_render_settings.txt"
+        self._font_render_signature = ""
+        self._font_preview_apis_registered = False
         self._arsenal_static = self._load_arsenal_static()
         self._arsenal_cache_path = data_dir / "arsenal_prices.json"
         self._arsenal_prices: dict[str, dict[str, Any]] = {}
@@ -1073,6 +1090,7 @@ class StalzonePlugin(Star):
         self._migrate_background_custom_to_upload(data_dir)
         self._normalize_background_upload(data_dir)
         self._load_background_crops()
+        self._apply_font_settings()
         self._apply_card_background()
 
     def _load_background_crops(self) -> None:
@@ -1126,6 +1144,174 @@ class StalzonePlugin(Star):
             "crops": background_crops(),
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }
+
+    @staticmethod
+    def _font_preview_options() -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+        scales = [
+            ("0.90", "90% 小"),
+            ("1.00", "100% 标准"),
+            ("1.10", "110% 大"),
+            ("1.20", "120% 特大"),
+        ]
+        weights = [
+            ("300", "细 300"),
+            ("400", "常规 400"),
+            ("500", "中等 500"),
+            ("600", "半粗 600"),
+            ("700", "粗 700"),
+        ]
+        return (
+            [{"value": value, "label": label} for value, label in scales],
+            [{"value": value, "label": label} for value, label in weights],
+        )
+
+    def _font_preview_state_payload(self) -> dict[str, Any]:
+        scale_options, weight_options = self._font_preview_options()
+        configured = str(self._cfg("font_path", "") or "").strip()
+        font = find_cjk_font(configured or None)
+        return {
+            "scale": f"{self._font_scale_setting():.2f}",
+            "weight": str(self._font_weight_setting()),
+            "scale_options": scale_options,
+            "weight_options": weight_options,
+            "font_path": configured,
+            "font_ready": font is not None,
+            "font_name": Path(font).name if font is not None else "未找到中文字体",
+            "signature": self._font_cache_signature(),
+        }
+
+    def _font_preview_image_payload(
+        self, scale: float, weight: int
+    ) -> dict[str, Any]:
+        sample = "\n".join(
+            [
+                "STALZONE · 字体渲染预览",
+                "拍卖行 / 物品图鉴 / 通行证计算",
+                "准镜 红 瞄具 · 神器 · 模块核心",
+                "成交价 1,234,567 卢布 · 剩余 12 天",
+                "今天任务已经做够 · 本周已完成 15–24 个",
+            ]
+        )
+        self._sync_render_config()
+        previous_scale = font_scale()
+        previous_weight = font_weight()
+        set_font_scale(scale)
+        set_font_weight(weight)
+        try:
+            path = render_text_card(
+                sample,
+                font_path=str(self._cfg("font_path", "") or "").strip()
+                or None,
+            )
+        finally:
+            set_font_scale(previous_scale)
+            set_font_weight(previous_weight)
+        if path is None:
+            raise RuntimeError("字体预览渲染失败，请检查 Pillow 和中文字体")
+        try:
+            encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+        finally:
+            path.unlink(missing_ok=True)
+        return {
+            "image": f"data:image/png;base64,{encoded}",
+            "scale": f"{scale:.2f}",
+            "weight": str(weight),
+        }
+
+    def _register_font_preview_apis(self) -> None:
+        if self._font_preview_apis_registered:
+            return
+        register = getattr(self.context, "register_web_api", None)
+        if not callable(register):
+            return
+        prefix = f"/{PLUGIN_NAME}/font-preview"
+        try:
+            register(
+                prefix + "/state",
+                self._font_preview_state,
+                ["GET"],
+                "Font rendering preview state",
+            )
+            register(
+                prefix + "/preview",
+                self._font_preview_preview,
+                ["POST"],
+                "Preview font scale and weight",
+            )
+            register(
+                prefix + "/save",
+                self._font_preview_save,
+                ["POST"],
+                "Save font scale and weight",
+            )
+            self._font_preview_apis_registered = True
+        except Exception:
+            logger.warning(
+                "STALZONE font preview API registration failed",
+                exc_info=True,
+            )
+
+    async def _font_preview_state(self):
+        from astrbot.api.web import error_response, json_response
+
+        try:
+            return json_response(self._font_preview_state_payload())
+        except Exception as exc:
+            logger.warning("STALZONE font preview state failed", exc_info=True)
+            return error_response(str(exc), status_code=400)
+
+    @staticmethod
+    def _font_preview_values(payload: Any) -> tuple[float, int]:
+        data = payload if isinstance(payload, dict) else {}
+        try:
+            scale = float(data.get("scale", 1.0))
+            weight = int(round(float(data.get("weight", 400))))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("字号或粗细参数无效") from exc
+        if not 0.80 <= scale <= 1.30:
+            raise ValueError("字号缩放需在 0.80–1.30 之间")
+        if not 100 <= weight <= 900:
+            raise ValueError("字体粗细需在 100–900 之间")
+        return scale, weight
+
+    async def _font_preview_preview(self):
+        from astrbot.api.web import error_response, json_response, request
+
+        try:
+            scale, weight = self._font_preview_values(
+                await request.json(default={})
+            )
+            return json_response(
+                await asyncio.to_thread(
+                    self._font_preview_image_payload, scale, weight
+                )
+            )
+        except Exception as exc:
+            logger.warning("STALZONE font preview failed", exc_info=True)
+            return error_response(str(exc), status_code=400)
+
+    async def _font_preview_save(self):
+        from astrbot.api.web import error_response, json_response, request
+
+        try:
+            scale, weight = self._font_preview_values(
+                await request.json(default={})
+            )
+            self._set_cfg("font_scale", f"{scale:.2f}")
+            self._set_cfg("font_weight", str(weight))
+            self._persist_config()
+            self._apply_font_settings()
+            return json_response(
+                {
+                    "saved": True,
+                    "scale": f"{scale:.2f}",
+                    "weight": str(weight),
+                    "cache_cleared": True,
+                }
+            )
+        except Exception as exc:
+            logger.warning("STALZONE font preview save failed", exc_info=True)
+            return error_response(str(exc), status_code=400)
 
     def _register_background_preview_apis(self) -> None:
         if self._background_preview_apis_registered:
@@ -1512,6 +1698,7 @@ class StalzonePlugin(Star):
         only take effect after a reload.
         """
         set_creator_watermark_hidden(self._hide_creator_watermark())
+        self._apply_font_settings()
         self._apply_card_background()
 
     # ------------------------------------------------------------------ config
@@ -1966,6 +2153,74 @@ class StalzonePlugin(Star):
                 return default
             return text in {"1", "true", "yes", "on"}
         return bool(value)
+
+    def _font_scale_setting(self) -> float:
+        try:
+            value = float(self._cfg("font_scale", 1.00))
+        except (TypeError, ValueError):
+            value = 1.00
+        return max(0.80, min(1.30, value))
+
+    def _font_weight_setting(self) -> int:
+        try:
+            value = int(round(float(self._cfg("font_weight", 400))))
+        except (TypeError, ValueError):
+            value = 400
+        return max(100, min(900, value))
+
+    def _font_cache_signature(self) -> str:
+        configured = str(self._cfg("font_path", "") or "").strip()
+        font = find_cjk_font(configured or None)
+        resolved = str(font) if font is not None else ""
+        return f"{configured}|{resolved}|{font_settings_signature()}"
+
+    def _purge_text_render_cache(self) -> None:
+        """Delete cached help/usage cards rendered with old font settings."""
+        data_dir = self._cache_dir()
+        removed = 0
+        for folder in ("help", "usage"):
+            try:
+                for path in (data_dir / folder).glob("*.png"):
+                    try:
+                        path.unlink(missing_ok=True)
+                        removed += 1
+                    except OSError:
+                        continue
+            except OSError:
+                continue
+        if removed:
+            logger.info(
+                "STALZONE font settings changed; removed %d cached card image(s)",
+                removed,
+            )
+
+    def _apply_font_settings(self) -> None:
+        """Apply WebUI font scale/weight and invalidate old text caches once."""
+        scale = set_font_scale(self._font_scale_setting())
+        weight = set_font_weight(self._font_weight_setting())
+        configured = str(self._cfg("font_path", "") or "").strip()
+        font = find_cjk_font(configured or None)
+        resolved = str(font) if font is not None else ""
+        signature = f"{configured}|{resolved}|{scale:.2f}|{weight}"
+        marker = getattr(self, "_font_settings_marker", None)
+        previous = ""
+        if marker is not None:
+            try:
+                previous = Path(marker).read_text(encoding="utf-8").strip()
+            except OSError:
+                previous = ""
+        if previous != signature:
+            self._purge_text_render_cache()
+        self._font_render_signature = signature
+        if marker is not None:
+            try:
+                Path(marker).parent.mkdir(parents=True, exist_ok=True)
+                Path(marker).write_text(signature + chr(10), encoding="utf-8")
+            except OSError:
+                logger.debug(
+                    "STALZONE font settings marker could not be saved",
+                    exc_info=True,
+                )
 
     def _watch_enabled(self) -> bool:
         value = self._cfg("price_watch_enabled", True)
@@ -2673,6 +2928,7 @@ class StalzonePlugin(Star):
 
     async def initialize(self) -> None:
         self._register_background_preview_apis()
+        self._register_font_preview_apis()
         set_creator_watermark_hidden(self._hide_creator_watermark())
         self._apply_card_background()
         try:
@@ -3347,6 +3603,7 @@ class StalzonePlugin(Star):
                     str(self._cfg("font_path", "") or ""),
                     str(self._hide_creator_watermark()),
                     background_stamp,
+                    self._font_cache_signature(),
                 ]
             ).encode("utf-8")
         ).hexdigest()[:10]
@@ -3397,6 +3654,7 @@ class StalzonePlugin(Star):
                     str(self._cfg("font_path", "") or ""),
                     str(self._hide_creator_watermark()),
                     card_background_stamp(),
+                    self._font_cache_signature(),
                 ]
             ).encode("utf-8")
         ).hexdigest()[:10]

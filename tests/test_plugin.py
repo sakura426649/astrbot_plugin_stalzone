@@ -96,7 +96,10 @@ from image_renderer import (  # noqa: E402
     STAT_GREEN,
     _apply_regular_weight,
     _candidate_fonts,
+    _load_font,
     _is_cjk_font_name,
+    font_scale,
+    set_font_scale,
     render_appraisal_card,
     STAT_RED,
     WIDTH,
@@ -3438,6 +3441,21 @@ class FontDetectionTests(unittest.TestCase):
         _apply_regular_weight(fake)
         self.assertEqual(fake.values, [400.0, 100])
         self.assertIsNone(fake.by_name)
+
+    def test_font_scale_changes_requested_size(self):
+        font = find_cjk_font()
+        if font is None:
+            self.skipTest("CJK font unavailable")
+        old = font_scale()
+        try:
+            set_font_scale(1.20)
+            loaded = _load_font(font, 20)
+            self.assertEqual(loaded.size, 24)
+            set_font_scale(0.90)
+            loaded = _load_font(font, 20)
+            self.assertEqual(loaded.size, 18)
+        finally:
+            set_font_scale(old)
 
     def test_cjk_font_name_filter(self):
         self.assertTrue(_is_cjk_font_name(Path("NotoSansSC-VF.ttf")))

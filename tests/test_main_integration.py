@@ -2210,6 +2210,55 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(emitted[0][0], "image")
         self.assertTrue(str(emitted[0][1]).endswith("ljn2.png"))
 
+    def test_font_settings_apply_and_clear_text_cache(self):
+        from image_renderer import (
+            font_scale,
+            font_weight,
+            set_font_scale,
+            set_font_weight,
+        )
+
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        plugin = self.make_plugin()
+        plugin._cache_dir = lambda: root  # type: ignore[assignment]
+        plugin._font_settings_marker = root / "font_render_settings.txt"
+        plugin._font_settings_marker.write_text("old|1.00|400\n", encoding="utf-8")
+        (root / "help").mkdir()
+        (root / "usage").mkdir()
+        (root / "help" / "help_old.png").write_bytes(b"x")
+        (root / "usage" / "usage_old.png").write_bytes(b"x")
+        plugin.config["font_scale"] = "1.10"
+        plugin.config["font_weight"] = "500"
+        old_scale, old_weight = font_scale(), font_weight()
+        try:
+            plugin._apply_font_settings()
+            self.assertEqual(font_scale(), 1.10)
+            self.assertEqual(font_weight(), 500)
+            self.assertFalse((root / "help" / "help_old.png").exists())
+            self.assertFalse((root / "usage" / "usage_old.png").exists())
+            self.assertIn("1.10", plugin._font_settings_marker.read_text(encoding="utf-8"))
+        finally:
+            set_font_scale(old_scale)
+            set_font_weight(old_weight)
+
+    def test_font_preview_state_and_render(self):
+        plugin = self.make_plugin()
+        state = plugin._font_preview_state_payload()
+        self.assertEqual(state["scale"], "1.00")
+        self.assertEqual(state["weight"], "400")
+        self.assertTrue(state["scale_options"])
+        self.assertTrue(state["weight_options"])
+        from image_renderer import find_cjk_font
+
+        if not find_cjk_font():
+            self.skipTest("CJK font unavailable")
+        payload = plugin._font_preview_image_payload(1.10, 500)
+        self.assertTrue(payload["image"].startswith("data:image/png;base64,"))
+        self.assertEqual(payload["scale"], "1.10")
+        self.assertEqual(payload["weight"], "500")
+
     async def test_roadmap_command_returns_image(self):
         class ImageEvent(FakeEvent):
             @staticmethod
