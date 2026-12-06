@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.20.2 - 2026-12-06
+
+### Fixed
+
+- CJK font auto-detection now includes AstrBot's `/usr/share/fonts/astrbot/NotoSansSC-VF.ttf`, recursively scans common font directories for Noto Sans SC/CJK, Source Han, WenQuanYi and Microsoft YaHei names, and caches the candidate list. Containers that previously fell back to text despite having the AstrBot font now render images.
+
 ## 1.20.1 - 2026-12-03
 
 ### Fixed

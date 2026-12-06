@@ -247,11 +247,53 @@ def card_background_stamp() -> str:
 
 
 
-def _candidate_fonts() -> list[Path]:
+CJK_FONT_NAME_HINTS = (
+    "notosanssc",
+    "notosanscjk",
+    "notoserifsc",
+    "notoserifcjk",
+    "sourcehansans",
+    "sourcehanserif",
+    "wqy-microhei",
+    "wqy-zenhei",
+    "msyh",
+    "simhei",
+    "simsun",
+    "arialuni",
+    "pingfang",
+    "stheiti",
+    "driodsansfallback",
+    "droidsansfallback",
+)
+CJK_FONT_SUFFIXES = {".ttf", ".ttc", ".otf"}
+CJK_FONT_SEARCH_DIRS = (
+    Path("/usr/share/fonts/astrbot"),
+    Path("/usr/share/fonts/opentype/noto"),
+    Path("/usr/share/fonts/truetype/noto"),
+    Path("/usr/share/fonts/truetype/wqy"),
+    Path("/usr/share/fonts/truetype/arphic"),
+    Path("/usr/share/fonts"),
+    Path("/usr/local/share/fonts"),
+    Path.home() / ".fonts",
+)
+
+
+def _is_cjk_font_name(path: Path) -> bool:
+    name = path.name.casefold()
+    return any(hint in name for hint in CJK_FONT_NAME_HINTS)
+
+
+@lru_cache(maxsize=8)
+def _candidate_fonts_for(explicit_env: str) -> tuple[Path, ...]:
+    """Build the CJK font search list once per process.
+
+    AstrBot ships NotoSansSC-VF.ttf under /usr/share/fonts/astrbot/ on
+    Docker images, which is not one of the classic distro paths.  Keep the
+    fixed paths first (cheap), then scan known font directories for CJK names.
+    """
     paths: list[Path] = []
-    explicit = os.getenv("STALZONE_FONT_PATH", "").strip()
-    if explicit:
-        paths.append(Path(explicit))
+    if explicit_env:
+        paths.append(Path(explicit_env))
     windir = os.getenv("WINDIR", "").strip()
     if windir:
         fonts = Path(windir) / "Fonts"
@@ -266,6 +308,8 @@ def _candidate_fonts() -> list[Path]:
         )
     paths.extend(
         [
+            Path("/usr/share/fonts/astrbot/NotoSansSC-VF.ttf"),
+            Path("/usr/share/fonts/astrbot/NotoSansSC-Regular.otf"),
             Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"),
             Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"),
             Path("/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc"),
@@ -276,7 +320,27 @@ def _candidate_fonts() -> list[Path]:
             Path("/System/Library/Fonts/STHeiti Medium.ttc"),
         ]
     )
-    return paths
+    seen = {str(path) for path in paths}
+    for directory in CJK_FONT_SEARCH_DIRS:
+        try:
+            if not directory.is_dir():
+                continue
+            for path in sorted(directory.rglob("*")):
+                if path.suffix.casefold() not in CJK_FONT_SUFFIXES:
+                    continue
+                if not _is_cjk_font_name(path):
+                    continue
+                key = str(path)
+                if key not in seen:
+                    seen.add(key)
+                    paths.append(path)
+        except OSError:
+            continue
+    return tuple(paths)
+
+
+def _candidate_fonts() -> list[Path]:
+    return list(_candidate_fonts_for(os.getenv("STALZONE_FONT_PATH", "").strip()))
 
 
 def find_cjk_font(explicit: str | None = None) -> Path | None:

@@ -94,6 +94,8 @@ from formatters import (  # noqa: E402
 )
 from image_renderer import (  # noqa: E402
     STAT_GREEN,
+    _candidate_fonts,
+    _is_cjk_font_name,
     render_appraisal_card,
     STAT_RED,
     WIDTH,
@@ -3361,6 +3363,25 @@ class V2FormatterTests(unittest.TestCase):
         self.assertNotIn("/sz 交易", text)
         self.assertNotIn("/sz 爆发", text)
         self.assertNotIn("/sz profile", text)
+
+
+class FontDetectionTests(unittest.TestCase):
+    def test_astrbot_noto_font_is_a_candidate(self):
+        paths = {
+            str(path).replace("\\", "/")
+            for path in _candidate_fonts()
+        }
+        self.assertIn(
+            "/usr/share/fonts/astrbot/NotoSansSC-VF.ttf",
+            paths,
+        )
+
+    def test_cjk_font_name_filter(self):
+        self.assertTrue(_is_cjk_font_name(Path("NotoSansSC-VF.ttf")))
+        self.assertTrue(_is_cjk_font_name(Path("wqy-microhei.ttc")))
+        self.assertTrue(_is_cjk_font_name(Path("SourceHanSans-Regular.otf")))
+        self.assertFalse(_is_cjk_font_name(Path("DejaVuSans.ttf")))
+        self.assertFalse(_is_cjk_font_name(Path("PlayfairDisplay-Italic.ttf")))
 
 
 class ImageRendererTests(unittest.TestCase):

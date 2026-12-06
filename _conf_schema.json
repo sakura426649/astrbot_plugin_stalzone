@@ -80,7 +80,7 @@
         "description": "中文字体路径（可选）",
         "type": "string",
         "default": "",
-        "hint": "Linux 无中文字体时填写，例如 /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc；留空自动查找。"
+        "hint": "Linux 无中文字体时填写；留空会自动检查 /usr/share/fonts/astrbot/NotoSansSC-VF.ttf、Noto CJK、文泉驿、微软雅黑等常见路径。"
       },
       "card_background": {
         "description": "全局卡片背景",
@@ -399,7 +399,7 @@
     "description": "旧版兼容：中文字体路径（可选）",
     "type": "string",
     "default": "",
-    "hint": "Linux 无中文字体时填写，例如 /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc；留空自动查找。",
+    "hint": "Linux 无中文字体时填写；留空会自动检查 /usr/share/fonts/astrbot/NotoSansSC-VF.ttf、Noto CJK、文泉驿、微软雅黑等常见路径。",
     "invisible": true
   },
   "card_background": {

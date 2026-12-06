@@ -7,7 +7,7 @@
 拍卖 · 风暴 · 玩家 · 战队 · 物品 · 候选卡 · 通行证计算
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.20.1-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.20.2-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -331,7 +331,7 @@
 | `auction_display_mode` | `aggregate` | `aggregate`（聚合显示，同数量同品质只留最低买断，沿用 30 条限制）或 `full`（全部显示，跳过聚合与截断，渲染所有查到的在售条目） |
 | `llm_tools_enabled` | `true` | 允许大模型通过函数调用主动查询并发送图片；需在 AstrBot 模型服务中启用函数调用 |
 | `auto_update` | `true` | 插件启动后检查一次，每天 04:00 再检查一次 GitHub Release；有新版自动异步更新并热重载 |
-| `font_path` | 空 | Linux 中文字体路径；留空自动查找 Noto CJK / 文泉驿 / 微软雅黑 |
+| `font_path` | 空 | Linux 中文字体路径；留空自动查找 AstrBot 的 `/usr/share/fonts/astrbot/NotoSansSC-VF.ttf`、Noto CJK / 文泉驿 / 微软雅黑 |
 | `card_background` | `default` | 全局卡片背景；可选内置官方壁纸 `01 仓库小队` … `16 爆炸战场`，所有卡片共享 |
 | `card_background_upload` | 空 | WebUI 上传自定义背景图；只保留最后上传的一张，再次上传覆盖旧文件；支持 jpg/png/webp，优先于预设 |
 | `card_background_custom` | 空 | 旧版兼容：自定义背景图片路径（已隐藏，仅作旧配置回退）；有上传图时不再使用 |
@@ -446,6 +446,8 @@ Windows 下同样放在 `AstrBot/data/plugin_data/astrbot_plugin_stalzone/item_i
 
 `icons-full` 分支包含完整图标和预览图；`master` 只保留 836 个常用图标，保证插件市场能从源码归档正常构建。
 
+插件**不内置中文字体**（会明显增大安装包；市场小包需控制在 16 MiB 内，包内只带 Playfair Display Italic 署名体）。AstrBot 官方镜像通常已带 `/usr/share/fonts/astrbot/NotoSansSC-VF.ttf`，插件会自动扫描该目录及 Noto CJK、文泉驿等常见路径；也可以把字体放到任意位置后在配置 `font_path` 填写绝对路径，或设置环境变量 `STALZONE_FONT_PATH`。
+
 Linux 容器如果缺少中文字体，安装 Noto CJK：
 
 ```bash
@@ -557,7 +559,7 @@ python tests/demo_smoke.py
 | 404 | 角色名/物品 ID 不存在；演示服部分资料本身没有数据 |
 | 429 | 官方 API 频率限制；稍后重试，不要连续刷 |
 | 图片没有发送 | 确认 Pillow 已安装、存在中文字体；可先设 `render_mode=text` 验证 |
-| Linux 中文变方框 | 安装 `fonts-noto-cjk`，或在 `font_path` 指定字体文件 |
+| Linux 中文变方框 | 插件会自动扫描 `/usr/share/fonts/astrbot/NotoSansSC-VF.ttf`、Noto CJK 和文泉驿；仍找不到时在 `font_path` 指定字体文件，或安装 `fonts-noto-cjk` |
 | `sz ...` 不触发 | `sz` 后必须有空格；也可以直接用 `/sz ...` |
 | HQ PvP 分对不上 | HQ 页面显示的是其自身缓存分；插件只按实时官方统计计算并标注公式 |
 | 历史成交查不到 | 官方只保留有限历史；插件会标注 SC CORE 存档起点，不能保证更早数据 |
