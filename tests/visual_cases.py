@@ -366,7 +366,7 @@ def _pass() -> Path | None:
         calculate(
             15,
             15,
-            2,
+            40,
             20,
             7,
             now=datetime(2026, 11, 26, 4, 0, tzinfo=timezone.utc),

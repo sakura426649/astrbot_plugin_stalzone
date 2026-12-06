@@ -2078,23 +2078,23 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(plugin.item_index.resolve("小名")[0]["id"], "a")
 
     async def test_season_pass_calculator(self):
-        text = await collect(self.make_plugin(), "/sz 通行证 15 15+2 20")
+        text = await collect(self.make_plugin(), "/sz 通行证 15 15+40 20")
         self.assertIn("STALZONE · 通行证计算", text)
-        self.assertIn("每日合计：6,000", text)
+        self.assertIn("每日合计：9,250", text)
         self.assertIn("每周任务数：105", text)
         self.assertIn("赛季基础经验（含超载）：160,000", text)
         self.assertIn("本周已完成 0–9 个：15档(3级) + 45档(5级) → Lv 183", text)
 
         alias = await collect(
-            self.make_plugin(), "/sz 通行证等级预测 15 15+2 20"
+            self.make_plugin(), "/sz 通行证等级预测 15 15+40 20"
         )
         self.assertIn("STALZONE · 通行证计算", alias)
 
         four_params = await collect(
-            self.make_plugin(), "/sz 通行证 15 15 3 20"
+            self.make_plugin(), "/sz 通行证 15 15 40 20"
         )
-        self.assertIn("超载 3 次（有效 3）", four_params)
-        self.assertIn("本周已完成 0–9 个：15档(3级) + 45档(5级) → Lv 188", four_params)
+        self.assertIn("总量 40｜赛季可用 40", four_params)
+        self.assertIn("本周已完成 0–9 个：15档(3级) + 45档(5级) → Lv 183", four_params)
 
         no_overload = await collect(self.make_plugin(), "/sz 通行证 15 15 20")
         self.assertIn("预测等级：", no_overload)
@@ -2105,7 +2105,7 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_season_pass_image_view(self):
         plugin = self.make_plugin()
-        result = await plugin._handle_pass("15 15+2 20")
+        result = await plugin._handle_pass("15 15+40 20")
         self.assertIsInstance(result, PluginReply)
         self.assertEqual(result.sub, "pass")
         self.assertTrue(result.pass_view["has_overload"])

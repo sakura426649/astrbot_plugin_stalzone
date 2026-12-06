@@ -3430,6 +3430,7 @@ def build_season_pass_view(result: Any) -> dict[str, Any]:
     active_days = int(getattr(result, "active_days", 0))
     weekly_days = int(getattr(result, "weekly_days", 7))
     daily_tasks = int(getattr(result, "daily_tasks", 0))
+    daily_overload_cap = min(daily_tasks, 15) if daily_tasks > 0 else 0
     days_left = (
         int(getattr(result, "current_week_active_days", 0))
         if calendar_aligned
@@ -3625,6 +3626,13 @@ def build_season_pass_view(result: Any) -> dict[str, Any]:
         f"实际完成：{active_days} 天"
         + (f"｜本周剩余：{current_week_days} 天" if calendar_aligned else ""),
     ]
+    if has_overload:
+        detail_lines.insert(
+            3,
+            f"超载：总量 {int(result.overloads)} 个"
+            f"｜每日上限 {daily_overload_cap} 个"
+            f"｜赛季可用 {int(result.effective_overloads)} 个",
+        )
     detail_cards = [
         {
             "label": "每日合计",
@@ -3640,7 +3648,15 @@ def build_season_pass_view(result: Any) -> dict[str, Any]:
         {
             "label": "赛季基础经验",
             "value": f"{int(result.season_total_xp):,} XP",
-            "sub": f"不含本周奖励 · 实际完成 {active_days} 天",
+            "sub": (
+                f"不含本周奖励 · 实际完成 {active_days} 天"
+                + (
+                    f" · 超载 {int(result.effective_overloads)}/"
+                    f"{int(result.overloads)}"
+                    if has_overload
+                    else ""
+                )
+            ),
         },
     ]
 
@@ -3657,13 +3673,14 @@ def build_season_pass_view(result: Any) -> dict[str, Any]:
             2,
             (
                 "超载",
-                f"{int(result.overloads)} 次（有效 {int(result.effective_overloads)}）",
+                f"总量 {int(result.overloads)}｜赛季可用 "
+                f"{int(result.effective_overloads)}",
             ),
         )
 
     footer = "每日 12:00 / 每周三 12:00 UTC+8 重置｜等级按 1000 经验/级向下取整"
     if has_overload:
-        footer += "｜每日前 15 个任务可吃超载"
+        footer += "｜超载按总量扣除，每日最多 15 个"
     range_note = (
         "“今天任务已经做够”指达到每日目标 "
         f"{daily_tasks} 个；已完成档位会置灰并打勾，"
@@ -4353,7 +4370,7 @@ def format_help(region: str, *, demo: bool = False) -> str:
         "/sz 别名列表 <物品名/ID> — 查看显示名称、英文名、ID、内置别名和自定义别名",
         "/sz 删除别名 <物品名/ID> <别名> — 删除一条自定义别名（仅管理员）",
         "/sz 调整 / 平衡 <武器/神器> — 查看 2023-2026 官方平衡调整记录",
-        "/sz 通行证计算 <等级> <每日任务>[+超载] <剩余天数> [每周天数] — 计算通行证经验与等级预测",
+        "/sz 通行证计算 <等级> <每日任务数>[+超载总数] <剩余天数> [每周天数] — 计算通行证经验与等级预测；超载总数按每日上限 15 扣除",
         "/sz clan / 战队 <战队名/标签/ID> [EU/RU/NA/SEA/NEA] — 查看战队资料；优先匹配名称括号内标签，长度不限",
         "/sz clans [页码] — 战队列表",
         "/sz operations [地图ID] — 最近行动记录",

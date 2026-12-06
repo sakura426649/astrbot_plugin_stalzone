@@ -333,7 +333,7 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-PLUGIN_VERSION = "1.20.3"
+PLUGIN_VERSION = "1.21.0"
 ARSENAL_CACHE_VERSION = 7
 PLUGIN_NAME = "astrbot_plugin_stalzone"
 PLUGIN_REPO = "sakura426649/astrbot_plugin_stalzone"
@@ -919,16 +919,16 @@ USAGE = {
         "  /sz 调整 多面体"
     ),
     "pass": (
-        "用法：/sz 通行证计算 <当前等级> <每日任务>[+超载] <剩余天数> [每周天数=7]\n"
+        "用法：/sz 通行证计算 <当前等级> <每日任务>[+超载总数] <剩余天数> [每周天数=7]\n"
         "说明：计算通行证经验与等级预测\n"
         "参数：\n"
         "  当前等级   必填，整数\n"
-        "  每日任务   必填，每日任务经验；可用 +N 表示超载任务\n"
+        "  每日任务   必填，每日任务数；+N 表示赛季超载总数（不是每日超载数）\n"
         "  剩余天数   必填，整数\n"
         "  每周天数   可选，默认 7\n"
         "示例：\n"
-        "  /sz 通行证计算 15 15+2 20 7\n"
-        "  /sz 通行证计算 15 15 2 20"
+        "  /sz 通行证计算 15 15+90 20 7\n"
+        "  /sz 通行证计算 15 15 90 20"
     ),
     "candidate": (
         "用法：/sz 候选 <序号> 或 /sz <序号>\n"
@@ -3795,9 +3795,9 @@ class StalzonePlugin(Star):
 
         Args:
             level(number): 必填，当前通行证等级
-            daily_exp(number): 必填，每日任务经验（不含超载）
+            daily_exp(number): 必填，每日任务数（不含超载）
             days(number): 必填，剩余活动天数
-            overload(number): 可选，超载任务经验，默认 0
+            overload(number): 可选，赛季超载总数（个），默认 0
             weekly_days(number): 可选，每周可完成任务天数，默认 7
         """
         level_value = self._llm_int(level)

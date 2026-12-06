@@ -4,8 +4,10 @@ Rules (EU/global, 2026):
 - 1,000 XP = 1 level.
 - Daily tasks: first 7 at 500, tasks 8-15 at 250, tasks 16-45 at 75,
   tasks 46+ at 25. The scale resets every day at 12:00 UTC+8.
-- Overload: 250 XP for each of the first 15 daily tasks; extra overloads
-  beyond the number of completed tasks or 15 are wasted.
+- Overload: ``overloads`` is the total consumable pool for the season, not a
+  per-day count.  Each active day can consume up to min(daily_tasks, 15)
+  overloads; the season consumes min(pool, daily_cap * active_days).  Each
+  consumed overload gives 250 XP.
 - Weekly rewards: 15 tasks = 3,000 XP; 45 tasks = 8,000 XP cumulative;
   100 tasks = 20,000 XP cumulative. Week resets Wednesday 12:00 UTC+8.
 """
@@ -119,17 +121,20 @@ def calculate(
     if not 1 <= weekly_days <= 7:
         raise SeasonPassError("每周计划天数请填 1–7。")
 
-    effective_overloads = (
-        min(overloads, daily_tasks, 15) if daily_tasks > 0 else 0
-    )
+    # ``overloads`` is the total consumable pool for the season, not a
+    # per-day count.  Each active day can consume up to the daily cap
+    # (min(daily_tasks, 15)); the season consumes min(total, cap * days).
+    daily_overload_cap = min(daily_tasks, 15) if daily_tasks > 0 else 0
+    daily_effective = min(overloads, daily_overload_cap)
     daily_base = daily_task_xp(daily_tasks)
-    daily_overload = effective_overloads * 250
+    daily_overload = daily_effective * 250
     daily_total = daily_base + daily_overload
 
     weekly_tasks = daily_tasks * weekly_days
     weekly_bonus = weekly_reward(weekly_tasks)
     weekly_base = daily_base * weekly_days + weekly_bonus
-    weekly_over = daily_overload * weekly_days
+    weekly_effective = min(overloads, daily_overload_cap * weekly_days)
+    weekly_over = weekly_effective * 250
     weekly_total = weekly_base + weekly_over
 
     full_weeks, remainder = divmod(remaining_days, 7)
@@ -179,7 +184,8 @@ def calculate(
             + weekly_reward(partial_tasks)
         )
         calendar_aligned = True
-    season_overload = daily_overload * active_days
+    season_effective = min(overloads, daily_overload_cap * active_days)
+    season_overload = season_effective * 250
     season_total = season_base + season_overload
 
     return SeasonPassResult(
@@ -188,7 +194,7 @@ def calculate(
         overloads=overloads,
         remaining_days=remaining_days,
         weekly_days=weekly_days,
-        effective_overloads=effective_overloads,
+        effective_overloads=season_effective,
         daily_base_xp=daily_base,
         daily_overload_xp=daily_overload,
         daily_total_xp=daily_total,
@@ -200,7 +206,7 @@ def calculate(
         full_weeks=full_weeks,
         remainder_days=remainder,
         active_days=active_days,
-        overloads_used=effective_overloads * active_days,
+        overloads_used=season_effective,
         season_base_xp=season_base,
         season_overload_xp=season_overload,
         season_total_xp=season_total,
@@ -217,20 +223,20 @@ def parse_arguments(argument: str) -> tuple[int, int, int, int, int]:
     """Parse the flexible season-pass argument forms.
 
     Three values: level, daily tasks, remaining days (no overload).
-    Four values without ``+``: level, daily tasks, overloads, remaining days.
-    Four values with ``+``: level, daily+overload, remaining days, weekly days.
-    Five values: level, daily tasks, overloads, remaining days, weekly days.
+    Four values without ``+``: level, daily tasks, overload total, remaining days.
+    Four values with ``+``: level, daily+overload total, remaining days, weekly days.
+    Five values: level, daily tasks, overload total, remaining days, weekly days.
     """
     parts = str(argument or "").split()
     if len(parts) not in (3, 4, 5):
         raise SeasonPassError(
-            "用法：/sz 通行证计算 <等级> <每日任务>[+超载] <剩余天数> [每周天数=7]\n"
-            "也可：/sz 通行证计算 <等级> <每日任务> <超载> <剩余天数> [每周天数]"
+            "用法：/sz 通行证计算 <等级> <每日任务>[+超载总数] <剩余天数> [每周天数=7]\n"
+            "也可：/sz 通行证计算 <等级> <每日任务数> <超载总数> <剩余天数> [每周天数]"
         )
     plus_form = "+" in parts[1]
     if len(parts) == 5 and plus_form:
         raise SeasonPassError(
-            "五参数格式不要再给每日任务加“+”，直接写：等级 每日任务 超载 剩余天数 每周天数"
+            "五参数格式不要再给每日任务加“+”，直接写：等级 每日任务数 超载总数 剩余天数 每周天数"
         )
     try:
         level = int(parts[0])

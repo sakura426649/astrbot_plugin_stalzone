@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.21.0 - 2026-12-06
+
+### Changed
+
+- Season-pass overload input is now the total season pool, not a per-day count. Each active day can consume up to `min(daily_tasks, 15)` overloads, and the season consumes `min(total, daily_cap × active_days)`. The card shows total / daily cap / season usable, with the season XP and final level based on the consumed pool.
+
 ## 1.20.3 - 2026-12-06
 
 ### Fixed

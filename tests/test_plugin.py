@@ -2236,12 +2236,12 @@ class SeasonPassTests(unittest.TestCase):
         self.assertEqual(weekly_reward(100), 20000)
 
     def test_example_calculation(self):
-        result = calculate(*parse_arguments("15 15+2 20"))
-        self.assertEqual(result.daily_total_xp, 6000)
+        result = calculate(*parse_arguments("15 15+40 20"))
+        self.assertEqual(result.daily_total_xp, 9250)
         self.assertEqual(result.weekly_tasks, 105)
         self.assertEqual(result.weekly_reward_xp, 20000)
         self.assertEqual(result.weekly_xp, 58500)
-        self.assertEqual(result.weekly_total_xp, 62000)
+        self.assertEqual(result.weekly_total_xp, 68500)
         self.assertEqual(result.full_weeks, 2)
         self.assertEqual(result.overloads_used, 40)
         self.assertEqual(result.season_base_xp, 158000)
@@ -2251,10 +2251,36 @@ class SeasonPassTests(unittest.TestCase):
 
     def test_overload_cap(self):
         result = calculate(*parse_arguments("15 20+20 20"))
-        self.assertEqual(result.effective_overloads, 15)
+        self.assertEqual(result.effective_overloads, 20)
+        self.assertEqual(result.overloads_used, 20)
         self.assertEqual(result.daily_base_xp, 5875)
         self.assertEqual(result.daily_overload_xp, 3750)
         self.assertEqual(result.daily_total_xp, 9625)
+
+    def test_overload_total_is_pooled_across_days(self):
+        full = calculate(15, 15, 90, 20, 7)
+        self.assertEqual(full.active_days, 20)
+        self.assertEqual(full.effective_overloads, 90)
+        self.assertEqual(full.overloads_used, 90)
+        self.assertEqual(full.season_overload_xp, 22_500)
+        self.assertEqual(full.daily_overload_xp, 3_750)
+
+        limited = calculate(15, 15, 90, 5, 7)
+        self.assertEqual(limited.active_days, 5)
+        self.assertEqual(limited.effective_overloads, 75)
+        self.assertEqual(limited.overloads_used, 75)
+        self.assertEqual(limited.season_overload_xp, 18_750)
+
+        capped = calculate(15, 15, 1000, 20, 7)
+        self.assertEqual(capped.effective_overloads, 300)
+        self.assertEqual(capped.overloads_used, 300)
+        self.assertEqual(capped.season_overload_xp, 75_000)
+
+    def test_overload_total_chip(self):
+        view = build_season_pass_view(calculate(15, 15, 90, 20, 7))
+        chips = dict(view["input_chips"])
+        self.assertEqual(chips["超载"], "总量 90｜赛季可用 90")
+        self.assertIn("超载：总量 90 个", "\n".join(view["detail_lines"]))
 
     def test_no_overload_hides_overload_prediction(self):
         cst = timezone(timedelta(hours=8))
@@ -2280,7 +2306,7 @@ class SeasonPassTests(unittest.TestCase):
         result = calculate(
             15,
             40,
-            2,
+            40,
             20,
             7,
             now=datetime(2026, 11, 30, 13, 0, tzinfo=cst),
@@ -2319,7 +2345,7 @@ class SeasonPassTests(unittest.TestCase):
         result = calculate(
             15,
             40,
-            2,
+            40,
             20,
             7,
             now=datetime(2026, 11, 29, 13, 0, tzinfo=cst),
@@ -2350,7 +2376,7 @@ class SeasonPassTests(unittest.TestCase):
         result = calculate(
             15,
             20,
-            2,
+            40,
             20,
             7,
             now=datetime(2026, 11, 24, 13, 0, tzinfo=cst),
@@ -2364,14 +2390,14 @@ class SeasonPassTests(unittest.TestCase):
             [("本周已完成 20 个及以上", 15, 0)],
         )
         text = format_season_pass(result, view=view)
-        self.assertIn("本周已完成 20 个及以上：15档✓ → Lv 196", text)
+        self.assertIn("本周已完成 20 个及以上：15档✓ → Lv 192", text)
 
     def test_calendar_aligned_forecast_at_thursday(self):
         cst = timezone(timedelta(hours=8))
         result = calculate(
             15,
             15,
-            2,
+            40,
             20,
             7,
             now=datetime(2026, 11, 26, 12, 0, tzinfo=cst),
@@ -2396,8 +2422,8 @@ class SeasonPassTests(unittest.TestCase):
         self.assertIn("今天任务已经做够", text)
         self.assertIn("本周已完成 0–9 个：15档(3级) + 45档(5级) → Lv 183", text)
         self.assertIn("本周已完成 10–14 个：15档(3级) + 45档(5级) + 100档(12级) → Lv 195", text)
-        self.assertIn("本周已完成 15–24 个：15档✓ + 45档(5级) → Lv 174", text)
-        self.assertIn("本周已完成 25–44 个：15档✓ + 45档(5级) + 100档(12级) → Lv 186", text)
+        self.assertIn("本周已完成 15–24 个：15档✓ + 45档(5级) → Lv 170", text)
+        self.assertIn("本周已完成 25–44 个：15档✓ + 45档(5级) + 100档(12级) → Lv 182", text)
 
     def test_week_reset_boundary(self):
         cst = timezone(timedelta(hours=8))
@@ -2411,8 +2437,8 @@ class SeasonPassTests(unittest.TestCase):
             next_week_reset(after),
             datetime(2026, 12, 2, 12, 0, tzinfo=cst),
         )
-        early = calculate(15, 15, 2, 20, 7, now=before)
-        fresh = calculate(15, 15, 2, 20, 7, now=after)
+        early = calculate(15, 15, 40, 20, 7, now=before)
+        fresh = calculate(15, 15, 40, 20, 7, now=after)
         self.assertEqual(early.current_week_days, 1)
         self.assertEqual(fresh.current_week_days, 7)
 

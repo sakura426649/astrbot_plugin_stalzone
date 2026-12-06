@@ -7,7 +7,7 @@
 Auction · Emissions · Players · Clans · Items · Candidates · Season Pass
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.20.3-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.21.0-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -40,7 +40,7 @@ Real-time data comes from the official API. Credentials stay in AstrBot configur
 | Name management | Admin-only alias add/list/remove and display-name rename; aliases are additive, old names are preserved as aliases, collisions are checked globally |
 | Balance | 172 official patch notes from 2023–2026 plus the full 2026-12-02 patch (armor, 10 mm ammo, weapons, artifacts, modules), extracted per item |
 | Season roadmap | `/sz 千里眼` / `roadmap` / `时间轴` sends a three-column season timeline (Dec/Jan/Feb) with color-coded event types, active/next markers, and the current date/season range; update `roadmap.json` for a new season |
-| Season Pass | Local XP/level prediction aligned to the Wednesday 12:00 reset; groups final levels by overload mode, today’s task completion, and dynamic current-week ranges. Reward chains show `15 tier (3 levels) + 45 tier (5 levels)`; claimed tiers are greyed out with a checkmark and are not added again |
+| Season Pass | Local XP/level prediction aligned to the Wednesday 12:00 reset; groups final levels by overload total (deducted up to 15/day), today’s task completion, and dynamic current-week ranges. Reward chains show `15 tier (3 levels) + 45 tier (5 levels)`; claimed tiers are greyed out with a checkmark and are not added again |
 | Not found | A query-specific card repeats the name/ID and region, with a short correction hint |
 
 ### Platform support
@@ -93,7 +93,7 @@ Source: the official winter season roadmap on Steam; Chinese names follow commun
 | `/sz aliases <item/ID>` | Show display name, English name, ID and aliases |
 | `/sz removealias <item/ID> <alias>` | Remove a custom alias (admin) |
 | `/sz balance <item>` | Official balance-change history |
-| `/sz pass <level> <daily> [overload] <days>` | Season-pass level prediction grouped by overload, today completion, and weekly task ranges |
+| `/sz pass <level> <daily> [overload total] <days>` | Season-pass level prediction grouped by overload total (deducted up to 15/day), today completion, and weekly task ranges |
 | `/sz clan <name/tag/UUID>` | Clan profile; parenthesized tags take priority and any tag length works |
 | `/sz clans [page]` | Clan list |
 | `/sz operations [map]` | Recent operation sessions |
