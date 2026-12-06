@@ -100,6 +100,7 @@ from image_renderer import (  # noqa: E402
     _is_cjk_font_name,
     font_scale,
     set_font_scale,
+    set_font_weight,
     render_appraisal_card,
     STAT_RED,
     WIDTH,
@@ -3437,10 +3438,16 @@ class FontDetectionTests(unittest.TestCase):
             def get_variation_names(self):
                 return [b"Thin", b"Regular"]
 
+        from image_renderer import font_weight
+        old_weight = font_weight()
         fake = FakeVariableFont()
-        _apply_regular_weight(fake)
-        self.assertEqual(fake.values, [400.0, 100])
-        self.assertIsNone(fake.by_name)
+        try:
+            set_font_weight(400)
+            _apply_regular_weight(fake)
+            self.assertEqual(fake.values, [400.0, 100])
+            self.assertIsNone(fake.by_name)
+        finally:
+            set_font_weight(old_weight)
 
     def test_font_scale_changes_requested_size(self):
         font = find_cjk_font()

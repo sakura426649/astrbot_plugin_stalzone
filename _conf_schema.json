@@ -117,7 +117,7 @@
           "半粗 600",
           "粗 700"
         ],
-        "default": "400",
+        "default": "600",
         "hint": "仅对可变字体生效（AstrBot 的 NotoSansSC-VF）；静态字体需换用对应字重文件。"
       },
       "card_background": {

@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.22.1 - 2026-12-07
+
+### Changed
+
+- The default `font_weight` is now `600` (semi-bold). Existing installs still on the old 400 default are migrated once via `font_weight_default_v1.marker`; explicitly choosing 400 after that is preserved.
+
 ## 1.22.0 - 2026-12-06
 
 ### Added

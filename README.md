@@ -7,7 +7,7 @@
 拍卖 · 风暴 · 玩家 · 战队 · 物品 · 候选卡 · 通行证计算
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.22.0-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.22.1-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -198,6 +198,7 @@
 - 可切换字号缩放（90%/100%/110%/120%）和字体粗细（300–700）；
 - 每次切换会实时生成一张示例卡，使用当前背景和字体，方便在保存前检查长名称/数字是否换行或截断；
 - 点「保存并清理缓存」后写入 `font_scale` / `font_weight` 配置，并删除数据目录 `help/`、`usage/` 下旧字号生成的帮助图和说明图；下一次出图使用新设置；
+- 默认粗细为 **600 半粗**；从旧版本升级时只把旧的默认 400 迁移一次（marker `font_weight_default_v1.marker`），之后手动改回 400 会保留；
 - 直接在配置页修改这两个选项也会在下次渲染时触发同样的缓存清理；
 - 粗细只对可变字体（如 `NotoSansSC-VF.ttf`）生效；静态字体请把 `font_path` 指向对应字重文件。
 
@@ -344,7 +345,7 @@
 | `auto_update` | `true` | 插件启动后检查一次，每天 04:00 再检查一次 GitHub Release；有新版自动异步更新并热重载 |
 | `font_path` | 空 | Linux 中文字体路径；留空自动查找 AstrBot 的 `/usr/share/fonts/astrbot/NotoSansSC-VF.ttf`、Noto CJK / 文泉驿 / 微软雅黑 |
 | `font_scale` | `1.00` | 全局字号缩放：`0.90` 小 / `1.00` 标准 / `1.10` 大 / `1.20` 特大；建议先在「字体渲染预览」页查看 |
-| `font_weight` | `400` | 字体粗细：`300`–`700`；仅对可变字体生效，静态字体需换用对应字重文件 |
+| `font_weight` | `600` | 字体粗细：`300`–`700`，默认 600 半粗；仅对可变字体生效，静态字体需换用对应字重文件 |
 | `card_background` | `default` | 全局卡片背景；可选内置官方壁纸 `01 仓库小队` … `16 爆炸战场`，所有卡片共享 |
 | `card_background_upload` | 空 | WebUI 上传自定义背景图；只保留最后上传的一张，再次上传覆盖旧文件；支持 jpg/png/webp，优先于预设 |
 | `card_background_custom` | 空 | 旧版兼容：自定义背景图片路径（已隐藏，仅作旧配置回退）；有上传图时不再使用 |

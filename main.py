@@ -343,7 +343,7 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-PLUGIN_VERSION = "1.22.0"
+PLUGIN_VERSION = "1.22.1"
 ARSENAL_CACHE_VERSION = 7
 PLUGIN_NAME = "astrbot_plugin_stalzone"
 PLUGIN_REPO = "sakura426649/astrbot_plugin_stalzone"
@@ -401,7 +401,7 @@ CONFIG_DEFAULTS = {
     "render_mode": "auto",
     "font_path": "",
     "font_scale": "1.00",
-    "font_weight": "400",
+    "font_weight": "600",
     "card_background": "default",
     "card_background_upload": [],
     "card_background_custom": "",
@@ -1044,6 +1044,7 @@ class StalzonePlugin(Star):
         data_dir = self._cache_dir()
         self._migrate_auto_update_default(data_dir)
         self._migrate_price_watch_low_power(data_dir)
+        self._migrate_font_weight_default(data_dir)
         runtime_index = self._ensure_runtime_item_index(data_dir)
         self.item_index = ItemIndex(
             runtime_index,
@@ -1783,6 +1784,37 @@ class StalzonePlugin(Star):
                     "STALZONE auto-update migration marker could not be written"
                 )
 
+    def _migrate_font_weight_default(self, data_dir: Path) -> None:
+        """Move the old 400 default to 600 once, without overriding later choices."""
+        marker = data_dir / "font_weight_default_v1.marker"
+        if marker.exists():
+            return
+        try:
+            current = self._cfg("font_weight", 600)
+            try:
+                value = int(round(float(current)))
+            except (TypeError, ValueError):
+                value = 600
+            if value == 400:
+                self._set_cfg("font_weight", "600")
+                self._persist_config()
+                logger.info(
+                    "STALZONE font weight default migrated from 400 to 600"
+                )
+        except Exception:
+            logger.debug(
+                "STALZONE font weight default migration failed",
+                exc_info=True,
+            )
+        finally:
+            try:
+                marker.parent.mkdir(parents=True, exist_ok=True)
+                marker.write_text("1", encoding="utf-8")
+            except OSError:
+                logger.debug(
+                    "STALZONE font weight migration marker could not be written"
+                )
+
     def _migrate_price_watch_low_power(self, data_dir: Path) -> None:
         """Move old fast watch defaults to the low-power 3-minute cadence.
 
@@ -2163,7 +2195,7 @@ class StalzonePlugin(Star):
 
     def _font_weight_setting(self) -> int:
         try:
-            value = int(round(float(self._cfg("font_weight", 400))))
+            value = int(round(float(self._cfg("font_weight", 600))))
         except (TypeError, ValueError):
             value = 400
         return max(100, min(900, value))

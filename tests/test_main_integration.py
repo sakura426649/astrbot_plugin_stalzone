@@ -2247,7 +2247,7 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
         plugin = self.make_plugin()
         state = plugin._font_preview_state_payload()
         self.assertEqual(state["scale"], "1.00")
-        self.assertEqual(state["weight"], "400")
+        self.assertEqual(state["weight"], "600")
         self.assertTrue(state["scale_options"])
         self.assertTrue(state["weight_options"])
         from image_renderer import find_cjk_font
