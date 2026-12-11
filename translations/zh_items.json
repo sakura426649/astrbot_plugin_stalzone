@@ -1,7 +1,7 @@
 {
  "version": 1,
- "updated_at": "2026-12-02",
- "source": "community zh.lang 2026-12-02 + STALZONE WIKI + manual review (unofficial)",
+ "updated_at": "2026-12-11",
+ "source": "community zh.lang 2026-12-02 + 2026-12-09 新活动人工补充 + STALZONE WIKI + manual review (unofficial)",
  "names": {
   "006jk": "OTs-14M Surge 部件",
   "006ly": "RPL-20 部件 #1",
@@ -2676,6 +2676,15 @@
   "m0vkk": "黑市挖掘者",
   "zzlpk": "拓路者短刀",
   "969vq": "齐亚帕犀牛",
-  "p6r05": "冷酷演算"
+  "p6r05": "冷酷演算",
+  "2ovo6": "雪豹护甲套装",
+  "1pnr": "箭袋容器",
+  "g40gp": "新年 LR-300",
+  "okg1o": "雪之箭袋",
+  "96knw": "兔狲护甲套装",
+  "y37zo": "开尔文",
+  "zz7pn": "新年 PTRD",
+  "zz2dn": "LR-300",
+  "g4m6p": "PTRD"
  }
 }

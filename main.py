@@ -343,7 +343,7 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-PLUGIN_VERSION = "1.22.1"
+PLUGIN_VERSION = "1.23.0"
 ARSENAL_CACHE_VERSION = 7
 PLUGIN_NAME = "astrbot_plugin_stalzone"
 PLUGIN_REPO = "sakura426649/astrbot_plugin_stalzone"
@@ -748,7 +748,7 @@ class PendingChoice:
 
 USAGE = {
     "auction": (
-        "用法：/sz 拍卖 <物品> [品质] [词条] [日期] [数量]\n"
+        "用法：/sz 拍卖 <物品> [品质] [词条] [日期] [数量] [区服]\n"
         "说明：查询物品的在售、最近成交与历史成交\n"
         "参数：\n"
         "  物品   必填，中文名 / 英文名 / 物品ID\n"
@@ -756,23 +756,25 @@ USAGE = {
         "  词条   可选，仅武器模块，如 猎人/抑制器，支持模糊匹配\n"
         "  日期   可选，6.11、6/11、25.6.11、25/6/11\n"
         "  数量   可选，需同时有品质和日期，范围 1–200\n"
+        "  区服   可选，放最后：EU/RU/NA/SEA/NEA；不写则用默认区服\n"
         "示例：\n"
         "  /sz 拍卖 原子\n"
-        "  /sz 拍卖 原子 粉 6.11 20\n"
-        "  /sz 拍卖 武器模块 粉 抑制器"
+        "  /sz 拍卖 原子 eu\n"
+        "  /sz 拍卖 武器模块 粉 抑制器 eu"
     ),
     "auction_history": (
-        "用法：/sz 拍卖历史 <物品> [页码] [品质]\n"
+        "用法：/sz 拍卖历史 <物品> [页码] [品质] [区服]\n"
         "说明：不带页码时查官方最近 200 条；带页码时查 SC CORE 第三方存档\n"
         "参数：\n"
         "  物品   必填，中文名 / 英文名 / 物品ID\n"
         "  页码   可选，不填=官方最近 200 条；1/2/3=第三方存档页\n"
-        "  品质   必填，白/绿/蓝/粉/红/金；官方与第三方都会筛选\n"
+        "  品质   可选，白/绿/蓝/粉/红/金；官方与第三方都会筛选\n"
+        "  区服   可选，放最后：EU/RU/NA/SEA/NEA；不写则用默认区服\n"
         "示例：\n"
         "  /sz 拍卖历史 KS-12\n"
-        "  /sz 拍卖历史 原子 红\n"
-        "  /sz 拍卖历史 KS-12 2\n"
-        "  /sz 拍卖历史 原子 1 红"
+        "  /sz 拍卖历史 原子 红 eu\n"
+        "  /sz 拍卖历史 KS-12 2 eu\n"
+        "  /sz 拍卖历史 原子 1 红 eu"
     ),
     "emission": (
         "用法：/sz emission / /sz 风暴 [EU/RU/NA/SEA/NEA]\n"
@@ -3911,6 +3913,7 @@ class StalzonePlugin(Star):
         affix: str = "",
         date: str = "",
         quantity: int = 0,
+        region: str = "",
     ):
         """查询 STALZONE 拍卖行的在售、最近成交和历史成交，并直接发送图片。
 
@@ -3922,6 +3925,7 @@ class StalzonePlugin(Star):
             affix(string): 可选，仅武器模块的词条，如 猎人/抑制器
             date(string): 可选，日期，如 6.11 或 2026.10.28
             quantity(number): 可选，堆叠数量 1-200，必须同时有品质和日期
+            region(string): 可选，区服 ru/eu/na/sea/nea，默认使用配置区服
         """
         pieces = [str(item or "").strip()]
         if str(quality or "").strip():
@@ -3934,6 +3938,9 @@ class StalzonePlugin(Star):
         count = self._llm_int(quantity)
         if count > 0:
             pieces.append(str(count))
+        region_token = _clean_region_argument(region)
+        if region_token in VALID_REGIONS:
+            pieces.append(region_token)
         query = " ".join(piece for piece in pieces if piece)
         async for output in self._llm_execute(
             event,
@@ -3950,6 +3957,7 @@ class StalzonePlugin(Star):
         item: str,
         page: int = 0,
         quality: str = "",
+        region: str = "",
     ):
         """浏览 STALZONE 拍卖成交历史并直接发送图片。
 
@@ -3960,6 +3968,7 @@ class StalzonePlugin(Star):
             item(string): 必填，物品的中文名、英文名或物品 ID
             page(number): 可选，0（默认）表示官方最近 200 条；1/2/3 表示第三方页码
             quality(string): 可选，品质：白/绿/蓝/粉/红/金
+            region(string): 可选，区服 ru/eu/na/sea/nea，默认使用配置区服
         """
         name = str(item or "").strip()
         page_value = max(0, self._llm_int(page, 0))
@@ -3969,6 +3978,9 @@ class StalzonePlugin(Star):
             pieces.append(str(page_value))
         if quality_text:
             pieces.append(quality_text)
+        region_token = _clean_region_argument(region)
+        if region_token in VALID_REGIONS:
+            pieces.append(region_token)
         query = " ".join(piece for piece in pieces if piece)
         async for output in self._llm_execute(
             event,
@@ -5707,6 +5719,7 @@ class StalzonePlugin(Star):
                 selected,
                 event=event,
                 page_override=int(pending.count or 1),
+                region=pending.region,
             )
             return self._with_render_sub(result, "auction")
         if pending.kind == "auction":
@@ -5720,6 +5733,7 @@ class StalzonePlugin(Star):
                     pending.count,
                     pending.affix,
                 ),
+                region=pending.region,
             )
             return self._with_render_sub(result, "auction")
         return "候选类型无效，请重新发起查询。"
@@ -7481,8 +7495,11 @@ class StalzonePlugin(Star):
         *,
         event: Any = None,
         page_override: int | None = None,
+        region: str | None = None,
     ) -> str | PluginReply:
-        item_query, page, quality_filter = parse_auction_history_query(argument)
+        item_query, region_suffix = _split_region_suffix(argument)
+        region = region or region_suffix
+        item_query, page, quality_filter = parse_auction_history_query(item_query)
         if page_override is not None:
             page = page_override
         if not item_query:
@@ -7501,6 +7518,7 @@ class StalzonePlugin(Star):
                 item_query,
                 candidates,
                 count=page,
+                region=region,
             )
             text = format_item_candidates(item_query, candidates)
             if len(candidates) <= 1:
@@ -7534,7 +7552,8 @@ class StalzonePlugin(Star):
         payload: dict[str, Any] | None = None
         prices: list[dict[str, Any]] = []
         total = 0
-        async with self._make_client() as client:
+        client = self._make_client(region) if region else self._make_client()
+        async with client as client:
             region = client.region
             if page is None:
                 raw = await client.get_auction_history(
@@ -7666,8 +7685,11 @@ class StalzonePlugin(Star):
         *,
         event: Any = None,
         parsed: tuple[str, int | None, Any, int | None, str | None] | None = None,
+        region: str | None = None,
     ) -> str | PluginReply:
         if parsed is None:
+            item_query, region_suffix = _split_region_suffix(item_query)
+            region = region or region_suffix
             try:
                 (
                     item_query,
@@ -7714,6 +7736,7 @@ class StalzonePlugin(Star):
                 before=before_date,
                 count=history_count,
                 affix=affix_filter,
+                region=region,
             )
             text = format_item_candidates(item_query, candidates)
             if len(candidates) <= 1:
@@ -7743,7 +7766,8 @@ class StalzonePlugin(Star):
         ).strip().lower() in {"full", "all", "全部显示", "全部渲染"}
         short_label = (label or item_id).split(" / ", 1)[0].strip()
 
-        async with self._make_client() as client:
+        client = self._make_client(region) if region else self._make_client()
+        async with client as client:
             errors: list[Exception] = []
             unavailable = False
             if before is not None:

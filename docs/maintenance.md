@@ -116,7 +116,7 @@ python tools/sync_official_items.py --source ../stalzone-official-db \
 
 - 官方数据库不包含中文；中文名依赖社区汉化 + 人工校对，新版本可能暂时回退英文。
 - 官方数据库只收录当前基础物品；旧活动皮肤等历史条目会保留为 `supplemental`，不要因为官方库没有就删除。
-- 物品属性/描述仍来自 WIKI/客户端快照（`item_details.json`），必须和索引同版本，否则会出现“名字有了但属性是旧的”。
+- 物品属性/描述由 `tools/sync_item_details.py` 从官方 `infoBlocks` 重建（`item_details.json`），必须和索引同版本，否则会出现“名字有了但属性是旧的”；旧数据会被保留为无官方文件条目的兜底。
 
 可以自动化的部分：检测官方新增 ID、生成未翻译清单、下载官方图标、开 PR。最终译名确认和发版仍建议人工审核。
 

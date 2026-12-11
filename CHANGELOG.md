@@ -3,6 +3,19 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.23.0 - 2026-12-11
+
+### Added
+
+- `/sz 拍卖` and `/sz 拍卖历史` accept an optional trailing region token (`ru`/`eu`/`na`/`sea`/`nea`). The token is only consumed when the last word matches a region; otherwise the configured default region is used. Candidate continuation keeps the requested region.
+- Auction usage cards, the help menu, README and LLM tools documents the new region parameter.
+
+### Changed
+
+- Item database updated to the official EXBO snapshot `4e878827` (2026-12-09): 2,415 official items + 268 supplements = 2,683 entries, including 9 new Christmas event items and their icons.
+- Item stats/descriptions are rebuilt from the official `infoBlocks` instead of the old WIKI snapshot: 1,645 items now carry official stats, 578 existing items received real value changes, and 349 previously detail-less items gained stats. Artifact "additional properties" from the old snapshot are preserved. The new `tools/sync_item_details.py` keeps this reproducible.
+- Item cards now state that attributes come from the official EXBO database; new stat labels are translated.
+
 ## 1.22.1 - 2026-12-07
 
 ### Changed

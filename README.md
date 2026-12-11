@@ -7,7 +7,7 @@
 拍卖 · 风暴 · 玩家 · 战队 · 物品 · 候选卡 · 通行证计算
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.22.1-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.23.0-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -65,7 +65,7 @@
 
 | 模块 | 能力 |
 | --- | --- |
-| **拍卖行** | 当前在售、最近成交与按日期查询；神器只对非红/金品质应用 30 条限制，红/金全部显示，触发时按品质分组、其他品质每个 +0/+N 等级显示最低价且组内价格倒序；可堆叠非神器按实际数量聚合，每个数量显示最低买断价；若最低竞拍价更低则再并列一条（买断列显示「—」）；按旧版单列显示名称/起拍/买断/单价/剩余时间，全部渲染，不再分双列；非堆叠非神器不显示单价，只显示起拍/买断；超过 30 条显示前 15 条和后 15 条；武器模块按三个词条命名（如「瞬间 后退 猎人」），三个词条按各自品质着色；按买断价从高到低，并可用品质或词条模糊筛选；模块核心支持品质筛选（如「模块核心 蓝」），不筛选时最近成交每品质最多 3 条，筛选后该品质最多 10 条；`/sz 拍卖历史` 可按 200 条一页一直翻到更早的成交 |
+| **拍卖行** | 当前在售、最近成交与按日期查询；神器只对非红/金品质应用 30 条限制，红/金全部显示，触发时按品质分组、其他品质每个 +0/+N 等级显示最低价且组内价格倒序；可堆叠非神器按实际数量聚合，每个数量显示最低买断价；若最低竞拍价更低则再并列一条（买断列显示「—」）；按旧版单列显示名称/起拍/买断/单价/剩余时间，全部渲染，不再分双列；非堆叠非神器不显示单价，只显示起拍/买断；超过 30 条显示前 15 条和后 15 条；武器模块按三个词条命名（如「瞬间 后退 猎人」），三个词条按各自品质着色；按买断价从高到低，并可用品质或词条模糊筛选；模块核心支持品质筛选（如「模块核心 蓝」），不筛选时最近成交每品质最多 3 条，筛选后该品质最多 10 条；`/sz 拍卖历史` 可按 200 条一页一直翻到更早的成交；`/sz 拍卖` 和 `/sz 拍卖历史` 都支持末尾区服参数（EU/RU/NA/SEA/NEA） |
 | **军械库** | `/sz 军械库` / `arsenal` / `阿森纳` 发送收购清单图：49 项每日限量、10K 声望成本、拍卖/手动价、凑满天数；后台空闲刷新官方近 3 日成交中位数，每日 12:00（UTC+8）重置 |
 | **赛季千里眼** | `/sz 千里眼` / `roadmap` / `时间轴` 发送赛季未来活动时间轴：12月/1月/2月三列日期、颜色分类，自动标记「进行中」与「下一场」，并显示当前日期/赛季周期；数据来自官方路线图，后续赛季只替换 `roadmap.json` |
 | **辐射风暴** | 以「距离上次风暴」为主视觉的大字计时卡，同时展示当前风暴状态、上次开始/结束时间 |
@@ -75,7 +75,7 @@
 | **平台适配** | 查询指令与图片回复支持 OneBot（`aiocqhttp`）和 QQ 官方机器人（`qq_official` / `qq_official_webhook`）；自动风暴提醒目前只支持 OneBot |
 | **玩家档案** | 战术档案卡、阵营徽记、战队/职位、PvP 估算分和完整统计；区服胶囊居中显示，不推断在线状态 |
 | **战队** | 按名称、标签或 UUID 查询；优先匹配名称括号内的标签，标签长度不限、不区分大小写；支持战队列表 |
-| **物品图鉴** | 2,674 件物品的中/英/俄/ID 索引（2,406 件来自 EXBO 官方物品库，268 件为官方库未收录的历史补充），1,359 件详情；支持品质与类型筛选；物品卡显示“名称索引”面板，包含显示名、英文名、ID 和内置/自定义别名；`/sz 图标` 只返回一张物品图标 |
+| **物品图鉴** | 2,683 件物品的中/英/俄/ID 索引（2,415 件来自 EXBO 官方物品库，268 件为官方库未收录的历史补充），2,315 件详情（其中 1,645 件含官方属性）；支持品质与类型筛选；物品卡显示“名称索引”面板，包含显示名、英文名、ID 和内置/自定义别名；`/sz 图标` 只返回一张物品图标 |
 | **神器估价** | `/sz 估价` 按近期成交与当前买断估算神器价格：官方最近 200 条不足 10 条时再合并 SC CORE 同品质存档第一页；最低/最高/中位价、P25/P75、当前在售最低买断、等级 `+0～+15` 明细、品质拆分与合理买价；目前只支持神器，其他物品暂不提供 |
 | **神器价格关注** | `/sz 关注` 按买断/竞拍价做低价提醒；买断命中提醒后自动取消，竞拍命中只提醒；支持绝对价、相对中位价和价格上限，关注列表自己的条目置顶。官方拍卖 API 只返回上架满 10 分钟的挂单，提醒会比游戏内晚约 10 分钟（再加最多一个轮询间隔） |
 | **候选卡** | 模糊匹配最多展示前 20 个，两列卡片显示序号、品质色名称、ID/类别和物品图标；`sz 候选 <序号>` 直接重放原查询；起别名/改名命中多个物品时也走候选续接 |
@@ -95,8 +95,8 @@
 ## 快速开始
 
 1. 安装本插件：
-   - **GitHub 用户**：从 [最新 Release](https://github.com/sakura426649/astrbot_plugin_stalzone/releases/latest) 下载 [`astrbot_plugin_stalzone_full.zip`](https://github.com/sakura426649/astrbot_plugin_stalzone/releases/latest/download/astrbot_plugin_stalzone_full.zip)（含全部 2,660 个图标），直接导入插件页；
-   - **插件市场用户**：使用市场内的小包 `astrbot_plugin_stalzone.zip`（16 MiB 内，836 个常用图标）。
+   - **GitHub 用户**：从 [最新 Release](https://github.com/sakura426649/astrbot_plugin_stalzone/releases/latest) 下载 [`astrbot_plugin_stalzone_full.zip`](https://github.com/sakura426649/astrbot_plugin_stalzone/releases/latest/download/astrbot_plugin_stalzone_full.zip)（含全部 2,669 个图标），直接导入插件页；
+   - **插件市场用户**：使用市场内的小包 `astrbot_plugin_stalzone.zip`（16 MiB 内，840 个常用图标）。
 2. 在 [STALZONE API 应用管理](https://eapi.stalzone.com/registration.html) 获取 `Client-Id` 与 `Client-Secret`。
 3. 进入插件配置，填写凭证，并把 `region` 设为你的群所在区服（EU 群填 `eu`）。
 4. 保存并重启/重载 AstrBot，在群里发送：
@@ -122,8 +122,8 @@
 
 | 指令 | 作用 | 示例 |
 | --- | --- | --- |
-| `/sz auction <物品> [品质] [词条] [日期] [数量]` | 在售 + 成交；支持品质、日期和数量筛选；武器模块支持词条模糊筛选 | `/sz 拍卖 原子 粉 6.11 20`；`/sz 拍卖 武器模块 粉 抑制器` |
-| `/sz 拍卖历史 <物品> [页码] [品质]` | 不带页码查官方最近 200 条；带页码查第三方存档；支持品质筛选 | `/sz 拍卖历史 原子 红`；`/sz 拍卖历史 KS-12 2` |
+| `/sz auction <物品> [品质] [词条] [日期] [数量] [区服]` | 在售 + 成交；支持品质、日期和数量筛选；武器模块支持词条模糊筛选；区服放最后，默认配置区服 | `/sz 拍卖 原子 粉 6.11 20 eu`；`/sz 拍卖 武器模块 粉 抑制器 eu` |
+| `/sz 拍卖历史 <物品> [页码] [品质] [区服]` | 不带页码查官方最近 200 条；带页码查第三方存档；支持品质筛选；区服放最后 | `/sz 拍卖历史 原子 红 eu`；`/sz 拍卖历史 KS-12 2 eu` |
 | `/sz 估价 <神器> <品质> [+等级]` | 神器成交/在售估价：最低/最高/中位价、P25/P75、当前在售最低买断、等级明细与合理买价 | `/sz 估价 原子 金`；`/sz 估价 原子 金 +15` |
 | `/sz 关注 <神器> <品质> +等级 <目标价|-N%> [上限]` | 神器低价提醒；买断命中提醒后自动取消，竞拍命中只提醒；官方 API 延迟约 10 分钟 | `/sz 关注 原子 红 +15 8000`；`/sz 关注 原子 金 +15 -20%` |
 | `/sz 关注列表 [页码]` / `/sz 取消关注 <序号>` | 查看当前会话所有关注（自己的置顶，每页最多 8 条关注）；取消自己的关注，管理员可取消本群其他人的 | `/sz 关注列表 2`；`/sz 取消关注 2` |
@@ -202,7 +202,7 @@
 - 直接在配置页修改这两个选项也会在下次渲染时触发同样的缓存清理；
 - 粗细只对可变字体（如 `NotoSansSC-VF.ttf`）生效；静态字体请把 `font_path` 指向对应字重文件。
 
-候选列表为两列卡片，每行最多两个物品；行数按候选数量增长，最多展示最接近的前 20 个。基础包内置 836 个常用图标（武器/弹药/护甲/神器/容器/设备/背包），其余图标可安装完整扩展包；未安装时仍会尝试从 CDN 懒加载并缓存，源站没有图片的条目显示「暂无图标」而不是问号。
+候选列表为两列卡片，每行最多两个物品；行数按候选数量增长，最多展示最接近的前 20 个。基础包内置 840 个常用图标（武器/弹药/护甲/神器/容器/设备/背包），其余图标可安装完整扩展包；未安装时仍会尝试从 CDN 懒加载并缓存，源站没有图片的条目显示「暂无图标」而不是问号。
 
 ## AI 函数调用（LLM 工具）
 
@@ -226,7 +226,7 @@
 
 官方拍卖历史接口 `/{region}/auction/{item}/history` 的 `limit` 单次最多返回 **200 条**。插件不再依赖官方 `offset`：第 1 页读取官方最近 200 条，第 2 页起直接按 SC CORE 的 `before` 游标读取旧成交。StalcraftDB 等网站能无限翻页，是因为它们使用自己的后端 `/api/items/{id}/auction-history?page=N`，并不是官方 offset。
 
-- `/sz 拍卖历史 <物品> [页码] [品质]`：不带页码时查官方最近 200 条（品质筛选在官方结果上做），例如 `/sz 拍卖历史 原子 红`。
+- `/sz 拍卖历史 <物品> [页码] [品质] [区服]`：不带页码时查官方最近 200 条（品质筛选在官方结果上做），例如 `/sz 拍卖历史 原子 红 eu`。
 - 带页码时读 SC CORE 第三方存档的对应页（1/2/3…），例如 `/sz 拍卖历史 KS-12 2`、`/sz 拍卖历史 原子 1 红`。
 - 不带页码时品质筛选直接过滤官方最近 200 条；带页码时使用 SC CORE 的 `qlt` 参数按品质分页。
 - 卡片会显示当前页、每页条数、总条数和 `翻页：/sz 拍卖历史 <物品> <页码>`；可以一直向后翻，直到官方返回该页没有记录。
@@ -442,9 +442,9 @@ pip install -r requirements.txt
 
 ### 图标扩展（可选）
 
-如果是从 GitHub 安装，直接下载 [`astrbot_plugin_stalzone_full.zip`](https://github.com/sakura426649/astrbot_plugin_stalzone/releases/latest/download/astrbot_plugin_stalzone_full.zip) 即可，已经包含全部 2,660 个图标。
+如果是从 GitHub 安装，直接下载 [`astrbot_plugin_stalzone_full.zip`](https://github.com/sakura426649/astrbot_plugin_stalzone/releases/latest/download/astrbot_plugin_stalzone_full.zip) 即可，已经包含全部 2,669 个图标。
 
-插件市场的小包只内置 **836 个常用物品图标**，避免超过市场的 16 MiB 限制。使用小包又想要完整图标时，可以从独立的 [`icons-full` 分支](https://github.com/sakura426649/astrbot_plugin_stalzone/tree/icons-full/item_icons) 下载：
+插件市场的小包只内置 **840 个常用物品图标**，避免超过市场的 16 MiB 限制。使用小包又想要完整图标时，可以从独立的 [`icons-full` 分支](https://github.com/sakura426649/astrbot_plugin_stalzone/tree/icons-full/item_icons) 下载：
 
 1. 打开 [`item_icons/` 文件夹](https://github.com/sakura426649/astrbot_plugin_stalzone/tree/icons-full/item_icons)，或直接下载 [icons-full 分支 ZIP](https://github.com/sakura426649/astrbot_plugin_stalzone/archive/refs/heads/icons-full.zip)；
 2. 解压后只取 `astrbot_plugin_stalzone-icons-full/item_icons/`；
@@ -458,7 +458,7 @@ data/plugin_data/astrbot_plugin_stalzone/item_icons/<物品ID>.png
 
 Windows 下同样放在 `AstrBot/data/plugin_data/astrbot_plugin_stalzone/item_icons/`。未安装完整图标时，缺失图标会尝试 CDN 懒加载；若仍无图会显示「暂无图标」。
 
-`icons-full` 分支包含完整图标和预览图；`master` 只保留 836 个常用图标，保证插件市场能从源码归档正常构建。
+`icons-full` 分支包含完整图标和预览图；`master` 只保留 840 个常用图标，保证插件市场能从源码归档正常构建。
 
 插件**不内置中文字体**（会明显增大安装包；市场小包需控制在 16 MiB 内，包内只带 Playfair Display Italic 署名体）。AstrBot 官方镜像通常已带 `/usr/share/fonts/astrbot/NotoSansSC-VF.ttf`，插件会自动扫描该目录及 Noto CJK、文泉驿等常见路径；也可以把字体放到任意位置后在配置 `font_path` 填写绝对路径，或设置环境变量 `STALZONE_FONT_PATH`。可变字体（如 `NotoSansSC-VF.ttf`）会自动固定到 **Regular 400**，避免默认 Thin/Light 字重导致文字过细；如果字体文件本身是静态 Thin，请改用 Regular 文件。
 
@@ -495,7 +495,7 @@ pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
 ## 数据与缓存
 
 - **实时数据**：拍卖、风暴、玩家、战队、行动记录、区服全部来自官方 API，不写入知识库。
-- **静态数据**：物品索引、物品详情、常用图标和 2023–2026 平衡公告、2026-12-02 完整补丁随插件打包；完整 2,660 图标保留在 GitHub 仓库 `item_icons/`，可按需手动安装，离线可查。
+- **静态数据**：物品索引、物品详情、常用图标和 2023–2026 平衡公告、2026-12-02 完整补丁随插件打包；完整 2,669 图标保留在 GitHub 仓库 `item_icons/`，可按需手动安装，离线可查。
 - **第三方数据**：Lunar 用于玩家资料 K/D/KDA 补充，并在官方拍卖历史为空/400 时提供成交缓存兜底（卡面标注「Lunar 第三方成交缓存」）；SC CORE 只用于官方历史翻页失效时的旧成交补全；两者都会在输出中标注来源。
 - **性能**：物品搜索使用别名缓存和模糊匹配预筛；搜索、图片渲染和 base64 编码在线程池执行；官方 API 复用同一个 `httpx.AsyncClient` 连接池。
 - **API 缓存、重试与并发**：普通拍卖在售/成交缓存 20 秒，风暴状态缓存 10 秒；429/5xx/超时最多重试 2 次并指数退避；同一时刻最多 6 个查询进入 API 处理；同一群默认 1 秒查询冷却。带日期的历史查询不缓存，保证翻页结果准确。
@@ -514,9 +514,9 @@ astrbot_plugin_stalzone/
 ├── image_renderer.py        # Pillow 卡片渲染
 ├── command_parser.py        # /sz 指令与别名解析
 ├── item_index.py            # 中/英/俄物品名 → item_id
-├── item_index.json          # 2,674 件物品索引（2,406 官方 + 268 补充）
-├── item_details.json        # 1,359 件物品属性/描述
-├── item_icons/              # 859 个内置常用图标（市场包按分类打包 836 个）
+├── item_index.json          # 2,683 件物品索引（2,415 官方 + 268 补充）
+├── item_details.json        # 2,315 件物品属性/描述（1,645 件含官方属性）
+├── item_icons/              # 863 个图标文件（按分类打包 840 个）
 ├── translations/zh_items.json  # 官方物品库的中文名 overlay
 ├── roadmap.json             # 赛季活动时间轴数据（/sz 千里眼）
 ├── balance_history.py       # 官方平衡公告索引
@@ -591,7 +591,7 @@ python tests/demo_smoke.py
 | [SC CORE](https://sccore.ru/) | 可选的第三方成交历史补全 |
 | [AstrBot](https://github.com/AstrBotDevs/AstrBot) | 插件运行框架 |
 
-物品 ID、英文/俄文名、品质色、类别和图标来自 [EXBO 官方物品库](https://github.com/EXBO-Studio/stalzone-database)，随游戏版本更新；物品属性/描述补充自 STALZONE WIKI。中文名来自玩家社区维护的 `zh.lang` 汉化文件与人工校对（**非官方**；游戏官方不支持中文，翻译可能滞后于新物品）；源码默认表在 `translations/zh_items.json`，玩家可在数据目录 `item_name_overrides.json` 中直接覆盖。平衡历史来自官方 Steam 公告。Playfair Display Italic 字体按 SIL Open Font License 1.1 随包分发，许可证见 `assets/PlayfairDisplay-OFL.txt`。
+物品 ID、英文/俄文名、品质色、类别、图标和属性/描述来自 [EXBO 官方物品库](https://github.com/EXBO-Studio/stalzone-database)，随游戏版本更新（当前快照 2026-12-09）。中文名来自玩家社区维护的 `zh.lang` 汉化文件与人工校对（**非官方**；游戏官方不支持中文，翻译可能滞后于新物品）；源码默认表在 `translations/zh_items.json`，玩家可在数据目录 `item_name_overrides.json` 中直接覆盖。平衡历史来自官方 Steam 公告。Playfair Display Italic 字体按 SIL Open Font License 1.1 随包分发，许可证见 `assets/PlayfairDisplay-OFL.txt`。
 
 > 本项目是非官方工具，与 EXBO / STALZONE 没有隶属关系。游戏名称、图标和数据的版权归各自权利人所有；第三方数据仅作补充并在输出中标注。
 

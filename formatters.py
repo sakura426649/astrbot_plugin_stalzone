@@ -229,6 +229,39 @@ ITEM_STAT_CN = {
     "Triggers when": "触发条件",
     "Reduces damage by": "减伤",
     "Charge required to activate": "激活所需充能",
+    "Base selling price": "基础售价",
+    "Effect priority": "效果优先级",
+    "Purpose": "用途",
+    "Common": "研究进度",
+    "Freshness": "新鲜度",
+    "Max. charge": "最大充能",
+    "Uses remaining": "剩余使用次数",
+    "Magnification": "倍率",
+    "Minimum damage": "最低伤害",
+    "Range": "范围",
+    "Energy": "电量",
+    "Instant healing": "即时治疗",
+    "Psy-emission resistance": "精神辐射抗性",
+    "Radiation resistance": "辐射抗性",
+    "Target": "目标",
+    "Effect duration": "效果持续时间",
+    "Thermal resistance": "高温抗性",
+    "Bioinfection resistance": "生物感染抗性",
+    "Maximum weight": "最大重量",
+    "Reliability": "可靠性",
+    "Remaining time of existence": "剩余存在时间",
+    "Durability loss on failure": "失败耐久损失",
+    "Bleeding resistance": "流血抗性",
+    "Scan range": "扫描范围",
+    "Energy consumption": "电量消耗",
+    "Priority": "优先级",
+    "Weapon Ergonomics": "人体工学",
+    "Distance": "距离",
+    "Frost resistance": "寒冷抗性",
+    "Bleeding Protection": "流血防护",
+    "Fall damage reduction": "坠落伤害减免",
+    "Full Charge Time": "满充时间",
+    "Periodic damage": "周期性伤害",
 }
 
 ARTEFACT_STAT_CN = {
@@ -3306,7 +3339,7 @@ def format_item(item: dict[str, Any], details: dict[str, Any] | None = None) -> 
     sections = [
         ("名称索引", name_rows),
         ("标识", identity),
-        ("属性", stat_rows or ["WIKI 未收录该物品的详细属性"]),
+        ("属性", stat_rows or ["官方物品库未提供该物品的属性"]),
     ]
     description = str(details.get("description_zh") or details.get("description") or "").strip()
     if description:
@@ -3316,7 +3349,7 @@ def format_item(item: dict[str, Any], details: dict[str, Any] | None = None) -> 
         "STALZONE · 物品",
         [name],
         sections,
-        f"查实时价格：/sz auction {item.get('id', '')}｜图标与属性来自 STALZONE WIKI / 官方物品库｜中文名来自社区汉化（非官方）",
+        f"查实时价格：/sz auction {item.get('id', '')}｜图标与属性来自 EXBO 官方物品库｜中文名来自社区汉化（非官方）",
     )
 
 
@@ -4353,8 +4386,8 @@ def format_roadmap_text(view: dict[str, Any] | None) -> str:
 def format_help(region: str, *, demo: bool = False) -> str:
     env = "演示环境（假数据）" if demo else "生产环境"
     commands = [
-        "/sz auction / 拍卖行 <物品> [品质] [词条] [日期] [数量] — 查看在售、成交与成交历史",
-        "/sz 拍卖历史 <物品> [页码] [品质] — 不带页码查官方最近 200 条；带页码查第三方存档",
+        "/sz auction / 拍卖行 <物品> [品质] [词条] [日期] [数量] [区服] — 查看在售、成交与成交历史；区服放最后，默认配置区服",
+        "/sz 拍卖历史 <物品> [页码] [品质] [区服] — 不带页码查官方最近 200 条；带页码查第三方存档；区服放最后",
         "/sz 军械库 / arsenal / 阿森纳 — 军械库收购清单、每日限量与 10K 声望成本",
         "/sz 千里眼 / roadmap / 时间轴 — 赛季未来活动时间轴（官方路线图中文版，标记进行中/下一场）",
         "/sz 估价 <神器> [品质] [+等级] — 神器成交/在售估价，最低/最高/中位价与等级明细",

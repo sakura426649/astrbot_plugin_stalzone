@@ -9,11 +9,11 @@
 
 官方数据库不包含中文。源码默认中文名继续由本项目维护在 `translations/zh_items.json`（来源：社区 `zh.lang` + 人工校对），同步时会自动套用；官方新增、尚未翻译的物品先回退英文名。玩家安装后可直接编辑数据目录的 `item_name_overrides.json`，无需改源码；具体流程见下文「玩家手动修改汉化」。
 
-当前内置快照：2026-12-02 抓取，官方 commit `0f7a83752809`，2,406 个基础物品、2,400 个官方图标（6 个界面占位物品无图标）；`item_index.json` 的 `official_commit` 记录同一版本。
+当前内置快照：2026-12-09 抓取，官方 commit `4e8788270a0c9da7fd6f36d350477ff23ab94405`，2,415 个基础物品、2,409 个官方图标（6 个界面占位物品无图标）；`item_index.json` 的 `official_commit` 记录同一版本。
 
 ## 为什么还需要补充条目
 
-官方库只收录当前版本的基础物品，不收录旧活动皮肤等历史条目。插件会把「旧索引里有、官方库没有」的物品保留为 `source: "supplemental"`，因此原有查询、别名和候选不会因为迁移而消失。当前快照为 2,406 个官方基础物品 + 268 个补充条目。
+官方库只收录当前版本的基础物品，不收录旧活动皮肤等历史条目。插件会把「旧索引里有、官方库没有」的物品保留为 `source: "supplemental"`，因此原有查询、别名和候选不会因为迁移而消失。当前快照为 2,415 个官方基础物品 + 268 个补充条目。
 
 ## 运行时检查/补全
 
@@ -44,12 +44,16 @@ python tools/fetch_official_database.py --dest ../stalzone-official-db
 python tools/sync_official_items.py --source ../stalzone-official-db \
     --sync-icons item_icons
 
-# 3. 生成完整图标目录（官方图标 + 旧补充图标），供完整包使用
+# 3. 用官方 infoBlocks 重建物品属性（保留已有中文描述）
+python tools/sync_item_details.py --source ../stalzone-official-db \
+    --index item_index.json --existing item_details.json --out item_details.json
+
+# 4. 生成完整图标目录（官方图标 + 旧补充图标），供完整包使用
 python tools/sync_official_items.py --source ../stalzone-official-db \
     --full-icons-out ../full_icons_official/item_icons \
     --seed-icons ../full_icons_tmp/item_icons
 
-# 4. 打包
+# 5. 打包
 python tools/build_package.py --output-dir .. \
     --full-icon-source ../full_icons_official/item_icons
 ```

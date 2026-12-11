@@ -601,6 +601,35 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(re.match(SZ_BARE_RE, "SZ help"))
         self.assertIsNotNone(re.match(SZ_BARE_RE, "stalzone 拍卖"))
 
+    async def test_auction_region_suffix(self):
+        seen: list[str | None] = []
+
+        class RegionClient(FakeClient):
+            def __init__(self, region):
+                self.region = region
+
+        def make_client(region=None):
+            seen.append(region)
+            return RegionClient(region or "ru")
+
+        plugin = self.make_plugin()
+        plugin._make_client = make_client  # type: ignore[assignment]
+        text = await collect(plugin, "/sz 拍卖 wg53 eu")
+        self.assertIn("在售", text)
+        self.assertEqual(seen[-1], "eu")
+        await collect(plugin, "/sz 拍卖 wg53")
+        self.assertIsNone(seen[-1])
+
+        history_seen: list[str | None] = []
+
+        def make_history_client(region=None):
+            history_seen.append(region)
+            return RegionClient(region or "ru")
+
+        plugin._make_client = make_history_client  # type: ignore[assignment]
+        await collect(plugin, "/sz 拍卖历史 KS-12 ru")
+        self.assertEqual(history_seen[-1], "ru")
+
     async def test_auction_success(self):
         plugin = self.make_plugin()
         plugin._make_client = lambda: FakeClient()  # type: ignore[assignment]

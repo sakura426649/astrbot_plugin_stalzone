@@ -7,7 +7,7 @@
 Auction · Emissions · Players · Clans · Items · Candidates · Season Pass
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.22.1-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.23.0-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -33,7 +33,7 @@ Real-time data comes from the official API. Credentials stay in AstrBot configur
 | Platform support | Queries and image replies work on OneBot (`aiocqhttp`) and QQ Official Bot (`qq_official` / `qq_official_webhook`); automatic storm alerts are OneBot-only |
 | Player | Tactical dossier, faction emblem, clan, PvP estimate and full stats; the region badge is centered and no online inference is made |
 | Clan | Search by name, parenthesized tag, tag field or UUID; tags of any length, case-insensitive; clan list |
-| Item | 2,674 entries (2,406 from the official EXBO database plus 268 legacy supplements), 1,359 detail records, 836 bundled official common icons plus an optional 2,660-icon extension pack; `/sz 图标` returns just the icon image |
+| Item | 2,683 entries (2,415 from the official EXBO database plus 268 legacy supplements), 2,315 detail records (1,645 with official stats), 840 bundled common icons plus an optional 2,669-icon extension pack; `/sz 图标` returns just the icon image |
 | Artifact appraisal | `/sz 估价` estimates artifact prices from recent sales and active buyouts: if the official 200-row history has fewer than 10 matching quality/level samples, it merges the first page of the quality-specific SC CORE archive; min/max/median, P25/P75, current lowest active buyout, `+0`–`+15` level breakdown, quality split and a fair-buy line; artifacts only |
 | Price watch | `/sz 关注` alerts on artifact buyouts/auctions; a buyout hit alerts then cancels the task, an auction hit only alerts; absolute/relative thresholds and price caps; own entries pinned in the session list. The official API only exposes listings 10 minutes after creation, so alerts trail the in-game market by at least 10 minutes plus up to one polling interval |
 | Candidates | Two-column cards with index, quality-colored name, ID/category and icon; top 20 only; alias/rename ambiguity continues through the same candidate flow |
@@ -58,8 +58,8 @@ Source: the official winter season roadmap on Steam; Chinese names follow commun
 ## Quick start
 
 1. Install the plugin in AstrBot:
-   - **GitHub users** download [`astrbot_plugin_stalzone_full.zip`](https://github.com/sakura426649/astrbot_plugin_stalzone/releases/latest/download/astrbot_plugin_stalzone_full.zip) (all 2,660 icons) and import it;
-   - **Marketplace users** use the small `astrbot_plugin_stalzone.zip` (under 16 MiB, 836 common icons).
+   - **GitHub users** download [`astrbot_plugin_stalzone_full.zip`](https://github.com/sakura426649/astrbot_plugin_stalzone/releases/latest/download/astrbot_plugin_stalzone_full.zip) (all 2,669 icons) and import it;
+   - **Marketplace users** use the small `astrbot_plugin_stalzone.zip` (under 16 MiB, 840 common icons).
 2. Get a `Client-Id` and `Client-Secret` from the [STALZONE API application page](https://eapi.stalzone.com/registration.html).
 3. Configure the credentials and set `region` to your server (`eu`, `ru`, `na` or `sea`).
 4. Reload/restart AstrBot and try:
@@ -78,8 +78,8 @@ Source: the official winter season roadmap on Steam; Chinese names follow commun
 
 | Command | Purpose |
 | --- | --- |
-| `/sz auction <item> [quality] [affix] [date] [count]` | Active lots and sold history; weapon modules accept fuzzy affix filters and are named by their three rolled affixes |
-| `/sz 拍卖历史 <item> [page] [quality]` | No page: latest 200 official records; with page: third-party archive; optional quality filter | `/sz 拍卖历史 原子 红`；`/sz 拍卖历史 KS-12 2` |
+| `/sz auction <item> [quality] [affix] [date] [count] [region]` | Active lots and sold history; weapon modules accept fuzzy affix filters; region is the last token and defaults to the configured region |
+| `/sz 拍卖历史 <item> [page] [quality] [region]` | No page: latest 200 official records; with page: third-party archive; optional quality filter; region is last | `/sz 拍卖历史 原子 红 eu`；`/sz 拍卖历史 KS-12 2 eu` |
 | `/sz 军械库` / `/sz arsenal` | Arsenal buy-list image with daily limits and 10K reputation cost | `/sz 军械库` |
 | `/sz 千里眼` / `/sz roadmap` | Season roadmap timeline with active/next markers | `/sz 千里眼` |
 | `/sz emission [region]` | Time since the last emission and current status |

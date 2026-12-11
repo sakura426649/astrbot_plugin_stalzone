@@ -2766,7 +2766,7 @@ class ItemIndexTests(unittest.TestCase):
             )
 
     def test_2026_12_02_new_items_are_translated(self):
-        self.assertEqual(len(self.index.items), 2674)
+        self.assertEqual(len(self.index.items), 2683)
         for query, item_id in (
             ("鹰眼镜", "vjp97"),
             ("钢爪握把", "y3p73"),
@@ -2786,6 +2786,46 @@ class ItemIndexTests(unittest.TestCase):
         self.assertEqual(pioneer["id"], "g69g")
         self.assertEqual(len(matches), 1)
         self.assertIsNone(self.index.get("rz6ZNaDw"))
+
+    def test_2026_12_09_new_items_and_stats(self):
+        for query, item_id in (
+            ("雪豹护甲套装", "2ovo6"),
+            ("箭袋容器", "1pnr"),
+            ("雪之箭袋", "okg1o"),
+            ("兔狲护甲套装", "96knw"),
+            ("开尔文", "y37zo"),
+            ("新年 LR-300", "g40gp"),
+            ("新年 PTRD", "zz7pn"),
+            ("LR-300", "zz2dn"),
+            ("PTRD", "g4m6p"),
+        ):
+            item, matches = self.index.resolve(query)
+            self.assertIsNotNone(item, query)
+            self.assertEqual(item["id"], item_id)
+        for item_id in ("2ovo6", "1pnr", "zz2dn", "g4m6p"):
+            self.assertTrue(
+                (PLUGIN_ROOT / "item_icons" / f"{item_id}.png").is_file()
+            )
+        pkp = {
+            (row["label"], row["value"])
+            for row in self.index.get_details("4q0rl")["stats"]
+        }
+        self.assertIn(("Damage", "40.2"), pkp)
+        lr300 = {
+            (row["label"], row["value"])
+            for row in self.index.get_details("zz2dn")["stats"]
+        }
+        self.assertIn(("Damage", "34.4"), lr300)
+        ptrd = {
+            (row["label"], row["value"])
+            for row in self.index.get_details("g4m6p")["stats"]
+        }
+        self.assertIn(("Damage", "327"), ptrd)
+        snow_leopard = {
+            (row["label"], row["value"])
+            for row in self.index.get_details("2ovo6")["stats"]
+        }
+        self.assertIn(("Bullet resistance", "198"), snow_leopard)
 
     def test_superseded_item_user_aliases_follow_official_item(self):
         import json
@@ -3223,7 +3263,7 @@ class ItemIndexTests(unittest.TestCase):
         atom["display"] = display_name(atom)
         text = format_item(atom, self.index.get_details("wg53"))
         self.assertIn("精神辐射", text)
-        self.assertIn("流血", text)
+        self.assertEqual(ITEM_STAT_CN["Bleeding"], "流血")
         self.assertNotIn("心灵", text)
         self.assertNotIn("出血", text)
         self.assertIn(ITEM_STAT_CN["Healing effectiveness"], "治疗效率")
