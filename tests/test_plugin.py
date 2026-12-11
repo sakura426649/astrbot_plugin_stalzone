@@ -2766,7 +2766,7 @@ class ItemIndexTests(unittest.TestCase):
             )
 
     def test_2026_12_02_new_items_are_translated(self):
-        self.assertEqual(len(self.index.items), 2683)
+        self.assertEqual(len(self.index.items), 2684)
         for query, item_id in (
             ("鹰眼镜", "vjp97"),
             ("钢爪握把", "y3p73"),
@@ -2826,6 +2826,32 @@ class ItemIndexTests(unittest.TestCase):
             for row in self.index.get_details("2ovo6")["stats"]
         }
         self.assertIn(("Bullet resistance", "198"), snow_leopard)
+
+    def test_2026_12_12_armor_components_master_mapping(self):
+        item, matches = self.index.resolve("护甲零件包（大师）")
+        self.assertIsNotNone(item)
+        self.assertEqual(item["id"], "jRe3XTrk")
+        self.assertEqual(item.get("auction_id"), "1rlkq")
+        for item_id, auction_id in (
+            ("IGKhe6El", "7l1mr"),
+            ("wfN0Phpp", "6w906"),
+            ("iUV5K3Nk", "96znw"),
+            ("uJj59xnV", "3gq6k"),
+            ("LkwM4Yh7", "vj31g"),
+            ("GgrcJ4N2", "dmyg9"),
+            ("CatBfGCl", "2o0qm"),
+            ("nVcwpSEJ", "p6qm5"),
+            ("tDpjSLto", "okp04"),
+            ("2w5jGvy7", "0rl4r"),
+            ("qXZPikj5", "rwvnl"),
+            ("jptUfEGC", "771lj"),
+            ("GpdSXQyq", "y4g93"),
+            ("rdt1m5ve", "dm6l2"),
+        ):
+            self.assertEqual(self.index.get(item_id).get("auction_id"), auction_id)
+        details = self.index.get_details("jRe3XTrk")
+        self.assertEqual(details.get("rank"), "Master")
+        self.assertIn("最大耐久度", details.get("description_zh", ""))
 
     def test_superseded_item_user_aliases_follow_official_item(self):
         import json

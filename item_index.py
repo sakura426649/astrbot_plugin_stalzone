@@ -408,7 +408,11 @@ class ItemIndex:
                 "cat": str(raw.get("cat") or ""),
                 "key": str(raw.get("key") or ""),
                 "icon": str(raw.get("icon") or ""),
+                "source": str(raw.get("source") or "").strip(),
             }
+            auction_id = str(raw.get("auction_id") or "").strip()
+            if auction_id:
+                item["auction_id"] = auction_id
             self.items.append(item)
             self.by_id[item["id"]] = item
             self._alias_cache[item_id] = self._merge_aliases(
@@ -878,6 +882,18 @@ class ItemIndex:
                 return english[0], matches
             if len(english) > 1:
                 return None, matches
+            # Full Chinese names can legitimately contain parentheses (for
+            # example "护甲零件包（大师）"); try them before stripping the
+            # parenthetical suffix for level/quality variants.
+            full_chinese_exact = [
+                item
+                for item in matches
+                if q
+                and q == _normalize(item.get("zh"))
+                and _normalize(_base_name(raw)) != q
+            ]
+            if len(full_chinese_exact) == 1:
+                return full_chinese_exact[0], matches
             # "冰霜" is an exact Chinese artifact name; don't turn it into
             # candidates just because other items contain the same substring.
             # Weapon bases are deferred so "x95" still prefers the base rifle.

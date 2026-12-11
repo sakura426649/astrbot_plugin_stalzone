@@ -343,7 +343,7 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-PLUGIN_VERSION = "1.23.0"
+PLUGIN_VERSION = "1.23.1"
 ARSENAL_CACHE_VERSION = 7
 PLUGIN_NAME = "astrbot_plugin_stalzone"
 PLUGIN_REPO = "sakura426649/astrbot_plugin_stalzone"
@@ -486,6 +486,16 @@ def _split_region_suffix(value: str) -> tuple[str, str | None]:
     if len(parts) == 2 and parts[1].lower() in VALID_REGIONS:
         return parts[0].strip(), parts[1].lower()
     return text, None
+
+
+def _auction_item_id(item: dict[str, Any]) -> str:
+    """Use the auction/catalog mapping when an item's display ID differs.
+
+    Some supplemental items (resource packs, barter goods) are published with
+    a mixed-case handbook ID such as ``jRe3XTrk``, while the auction API uses a
+    short ID such as ``1rlkq``.  The index stores that mapping explicitly.
+    """
+    return str(item.get("auction_id") or item.get("id") or "").strip()
 
 
 def _clan_name_tag(name: Any) -> str:
@@ -1623,6 +1633,78 @@ class StalzonePlugin(Star):
         )
         return True
 
+    def _merge_missing_bundled_items(self, runtime: Path, bundled: Path) -> bool:
+        """Add package-only items to a newer runtime index.
+
+        ``/sz 检查`` can advance the runtime timestamp without knowing about
+        supplemental items shipped later (for example an item whose handbook
+        ID differs from its auction ID).  When the runtime copy is newer than
+        the package, append missing bundled entries and copy the auction
+        mapping onto matching entries instead of leaving the user on an older
+        catalog.
+        """
+        runtime_payload = load_json(runtime, {})
+        bundled_payload = load_json(bundled, {})
+        if not isinstance(runtime_payload, dict) or not isinstance(
+            bundled_payload, dict
+        ):
+            return False
+        runtime_items = runtime_payload.get("items")
+        bundled_items = bundled_payload.get("items")
+        if not isinstance(runtime_items, list) or not isinstance(
+            bundled_items, list
+        ):
+            return False
+        runtime_by_id = {
+            str(item.get("id")): item
+            for item in runtime_items
+            if isinstance(item, dict) and item.get("id")
+        }
+        added = patched = 0
+        for bundled_item in bundled_items:
+            if not isinstance(bundled_item, dict) or not bundled_item.get("id"):
+                continue
+            item_id = str(bundled_item["id"])
+            target = runtime_by_id.get(item_id)
+            if target is None:
+                runtime_items.append(dict(bundled_item))
+                runtime_by_id[item_id] = runtime_items[-1]
+                added += 1
+                continue
+            for field in ("auction_id", "source", "key", "icon", "cat"):
+                value = bundled_item.get(field)
+                if not value:
+                    continue
+                if field == "auction_id" or not target.get(field):
+                    if target.get(field) != value:
+                        target[field] = value
+                        patched += 1
+        if not added and not patched:
+            return False
+        runtime_payload["count"] = len(runtime_items)
+        official_count = sum(
+            1
+            for item in runtime_items
+            if isinstance(item, dict) and str(item.get("source") or "") == "official"
+        )
+        runtime_payload["official_count"] = official_count
+        runtime_payload["supplemental_count"] = len(runtime_items) - official_count
+        try:
+            write_json_atomic(runtime, runtime_payload)
+        except OSError:
+            logger.warning(
+                "STALZONE bundled item index incremental merge failed",
+                exc_info=True,
+            )
+            return False
+        logger.info(
+            "STALZONE runtime item index kept newer copy; merged %d bundled "
+            "item(s) and patched %d field(s)",
+            added,
+            patched,
+        )
+        return True
+
     def _ensure_runtime_item_index(
         self,
         data_dir: Path,
@@ -1652,6 +1734,8 @@ class StalzonePlugin(Star):
                     logger.info(
                         "STALZONE bundled item index is newer; refreshed runtime index"
                     )
+            else:
+                self._merge_missing_bundled_items(runtime, bundled)
             return runtime
         candidates: list[Path] = []
         if bundled.is_file():
@@ -7539,6 +7623,7 @@ class StalzonePlugin(Star):
             )
 
         item_id = str(item.get("id") or "")
+        auction_item_id = _auction_item_id(item)
         label = display_name(item)
         non_artifact = not str(item.get("cat") or "").startswith("artefact")
         item_color = (
@@ -7557,7 +7642,7 @@ class StalzonePlugin(Star):
             region = client.region
             if page is None:
                 raw = await client.get_auction_history(
-                    item_id, limit=page_size, offset=0
+                    auction_item_id, limit=page_size, offset=0
                 )
                 payload = raw if isinstance(raw, dict) else {}
                 prices = (
@@ -7587,7 +7672,7 @@ class StalzonePlugin(Star):
                     }
             else:
                 payload = await self._fetch_sc_core_history_page(
-                    item_id, region, page, quality_filter
+                    auction_item_id, region, page, quality_filter
                 )
                 if payload:
                     prices = list(payload.get("prices") or [])
@@ -7717,6 +7802,7 @@ class StalzonePlugin(Star):
         per_quality_recent = False
         if item:
             item_id = item["id"]
+            auction_item_id = _auction_item_id(item)
             label = display_name(item)
             icon_url = item.get("icon")
             item_color = item.get("color")
@@ -7786,7 +7872,7 @@ class StalzonePlugin(Star):
                     fetch_limit = 5
                 history_payload, page_errors = await self._fetch_dated_history(
                     client,
-                    item_id,
+                    auction_item_id,
                     before=before,
                     quality_filter=quality_filter,
                     limit=fetch_limit,
@@ -7803,7 +7889,7 @@ class StalzonePlugin(Star):
                     and (history_payload.get("window_exhausted") or not official_prices)
                 ):
                     sc_payload, sc_errors = await self._fetch_sc_core_history(
-                        item_id,
+                        auction_item_id,
                         client.region,
                         before=before,
                         quality_filter=quality_filter,
@@ -7841,7 +7927,7 @@ class StalzonePlugin(Star):
                         errors.extend(sc_errors)
                 lots_payload: dict[str, Any] = {}
             else:
-                cache_key = f"auction:{client.region}:{item_id}"
+                cache_key = f"auction:{client.region}:{auction_item_id}"
                 cached = self._cache_get(cache_key)
                 if isinstance(cached, tuple) and len(cached) == 2:
                     lots_payload, history_payload = cached
@@ -7857,7 +7943,7 @@ class StalzonePlugin(Star):
                         history_fetch_limit = 30
                     results = await asyncio.gather(
                         client.get_auction_lots(
-                            item_id,
+                            auction_item_id,
                             limit=(
                                 200
                                 if (
@@ -7872,7 +7958,7 @@ class StalzonePlugin(Star):
                             ),
                         ),
                         client.get_auction_history(
-                            item_id, limit=history_fetch_limit
+                            auction_item_id, limit=history_fetch_limit
                         ),
                         return_exceptions=True,
                     )
@@ -7901,7 +7987,7 @@ class StalzonePlugin(Star):
                         and history_payload.get("prices")
                     ):
                         lunar_payload = await self._fetch_lunar_auction_history(
-                            item_id, client.region, limit=200
+                            auction_item_id, client.region, limit=200
                         )
                         lunar_prices = (
                             lunar_payload.get("prices")

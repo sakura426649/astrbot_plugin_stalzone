@@ -630,6 +630,37 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
         await collect(plugin, "/sz 拍卖历史 KS-12 ru")
         self.assertEqual(history_seen[-1], "ru")
 
+    async def test_auction_uses_mapped_auction_id(self):
+        seen: list[tuple[str, str]] = []
+
+        class MappingClient(FakeClient):
+            async def get_auction_lots(self, item_id, limit=50):
+                seen.append(("lots", item_id))
+                return await super().get_auction_lots(item_id, limit)
+
+            async def get_auction_history(self, item_id, limit=20, offset=0):
+                seen.append(("history", item_id))
+                return await super().get_auction_history(item_id, limit, offset)
+
+        plugin = self.make_plugin()
+        from item_index import ItemIndex
+
+        plugin.item_index = ItemIndex(
+            PLUGIN_ROOT / "item_index.json",
+            details_path=PLUGIN_ROOT / "item_details.json",
+        )
+        plugin._make_client = lambda: MappingClient()  # type: ignore[assignment]
+
+        text = await collect(plugin, "/sz 拍卖 护甲零件包（大师）")
+        self.assertIn("在售", text)
+        self.assertTrue(seen)
+        self.assertTrue(all(item_id == "1rlkq" for _, item_id in seen), seen)
+
+        seen.clear()
+        await collect(plugin, "/sz 拍卖历史 jRe3XTrk")
+        self.assertTrue(seen)
+        self.assertTrue(all(item_id == "1rlkq" for _, item_id in seen), seen)
+
     async def test_auction_success(self):
         plugin = self.make_plugin()
         plugin._make_client = lambda: FakeClient()  # type: ignore[assignment]
@@ -1067,6 +1098,61 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(ids, {"bundle-12", "runtime-official"})
             self.assertEqual(payload["count"], 2)
             self.assertEqual(payload["official_count"], 2)
+
+    def test_runtime_newer_index_gets_bundled_supplemental_items(self):
+        with tempfile.TemporaryDirectory() as raw:
+            base = Path(raw)
+            bundled = base / "bundled_item_index.json"
+            runtime = base / "item_index.json"
+            runtime.write_text(
+                json.dumps(
+                    {
+                        "generated_at": "2026-12-12T01:00:00+08:00",
+                        "items": [
+                            {
+                                "id": "IGKhe6El",
+                                "en": "Pack of Armor Components (Newbie)",
+                                "zh": "护甲零件包（新手）",
+                                "source": "supplemental",
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            bundled.write_text(
+                json.dumps(
+                    {
+                        "generated_at": "2026-12-11T12:00:00+08:00",
+                        "items": [
+                            {
+                                "id": "IGKhe6El",
+                                "en": "Pack of Armor Components (Newbie)",
+                                "zh": "护甲零件包（新手）",
+                                "source": "supplemental",
+                                "auction_id": "7l1mr",
+                            },
+                            {
+                                "id": "jRe3XTrk",
+                                "en": "Pack of Armor Components (Master)",
+                                "zh": "护甲零件包（大师）",
+                                "source": "supplemental",
+                                "auction_id": "1rlkq",
+                            },
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            plugin = self.make_plugin()
+            plugin._ensure_runtime_item_index(base, bundled_path=bundled)
+            payload = json.loads(runtime.read_text(encoding="utf-8"))
+            by_id = {item["id"]: item for item in payload["items"]}
+            self.assertEqual(by_id["IGKhe6El"]["auction_id"], "7l1mr")
+            self.assertEqual(by_id["IGKhe6El"]["zh"], "护甲零件包（新手）")
+            self.assertEqual(by_id["jRe3XTrk"]["auction_id"], "1rlkq")
+            self.assertEqual(payload["count"], 2)
+            self.assertEqual(payload["supplemental_count"], 2)
 
     def test_runtime_icons_override_bundled_icons(self):
         plugin = self.make_plugin()

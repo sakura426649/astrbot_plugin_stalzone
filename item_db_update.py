@@ -476,6 +476,8 @@ def _build_official_item(
         "official_icon": official_icon_relative(category, item_id),
         "source": "official",
     }
+    if existing.get("auction_id"):
+        item["auction_id"] = str(existing["auction_id"]).strip()
     return item, translated
 
 
@@ -524,6 +526,8 @@ def _build_supplemental_item(
         "icon": str(existing.get("icon") or ""),
         "source": "supplemental",
     }
+    if existing.get("auction_id"):
+        item["auction_id"] = str(existing["auction_id"]).strip()
     return item, translated
 
 

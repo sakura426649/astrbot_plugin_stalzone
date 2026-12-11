@@ -167,6 +167,23 @@ class ItemDBUpdateTests(unittest.TestCase):
         self.assertIn("keep", ids)
         self.assertEqual(merged["supplemental_count"], 1)
 
+    def test_supplemental_auction_id_survives_merge(self):
+        existing = {
+            "items": [
+                {
+                    "id": "jRe3XTrk",
+                    "en": "Pack of Armor Components (Master)",
+                    "zh": "护甲零件包（大师）",
+                    "zh_source": "exact",
+                    "cat": "other/useful",
+                    "auction_id": "1rlkq",
+                }
+            ]
+        }
+        merged, _stats = build_merged_index(existing, {}, {})
+        item = next(item for item in merged["items"] if item["id"] == "jRe3XTrk")
+        self.assertEqual(item["auction_id"], "1rlkq")
+
     def test_extract_full_icons_and_coverage(self):
         with tempfile.TemporaryDirectory() as raw:
             root = Path(raw)

@@ -142,6 +142,23 @@ class SyncOfficialItemsTests(unittest.TestCase):
             self.assertEqual(skin["icon"], "https://cdn.example/oldskin.png")
             self.assertNotIn("official_cat", skin)
 
+    def test_supplemental_auction_id_is_preserved(self) -> None:
+        item = sync_official_items._build_item(
+            item_id="jRe3XTrk",
+            official_category=None,
+            payload=None,
+            existing={
+                "en": "Pack of Armor Components (Master)",
+                "zh": "护甲零件包（大师）",
+                "cat": "other/useful",
+                "source": "supplemental",
+                "auction_id": "1rlkq",
+            },
+            overlay={},
+        )
+        self.assertEqual(item["source"], "supplemental")
+        self.assertEqual(item["auction_id"], "1rlkq")
+
     def test_sync_icons_only_overwrites_bundled_files(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
             directory = Path(raw)

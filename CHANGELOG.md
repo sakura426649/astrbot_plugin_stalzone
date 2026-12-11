@@ -3,6 +3,15 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.23.1 - 2026-12-12
+
+### Fixed
+
+- Supplemental items whose handbook ID differs from the auction ID now work in `/sz 拍卖` and `/sz 拍卖历史`. Added 39 mappings, including armor/weapon component packs and loose components (e.g. `jRe3XTrk` → `1rlkq`, `uJj59xnV` → `3gq6k`, `nVcwpSEJ` → `p6qm5`) plus legacy resources such as Laptop (`jptUfEGC` → `771lj`), Filter (`GpdSXQyq` → `y4g93`) and Protoartifact (`rdt1m5ve` → `dm6l2`). The auction handlers call the official API with the short auction ID while keeping the display ID.
+- Added the missing **Pack of Armor Components (Master)** (`jRe3XTrk`, 护甲零件包（大师）) to the supplemental index and Chinese overlay; `/sz 检查` keeps the new `auction_id` field when rebuilding the runtime index.
+- When the runtime index is newer than the package (for example after `/sz 检查`), the plugin now appends missing bundled supplemental items and fills in `auction_id` on existing entries instead of leaving the user on an older catalog.
+- Full Chinese item names containing parentheses (such as `护甲零件包（大师）`) now resolve directly instead of always opening the candidate list; genuinely duplicate names still require a choice.
+
 ## 1.23.0 - 2026-12-11
 
 ### Added

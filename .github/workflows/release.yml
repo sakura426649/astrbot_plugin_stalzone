@@ -62,7 +62,7 @@ jobs:
             完整变更见仓库中的 CHANGELOG.md。
 
             - `astrbot_plugin_stalzone.zip`：插件市场用，控制在 16 MiB 内，内置 840 个官方常用图标。
-            - `astrbot_plugin_stalzone_full.zip`：GitHub 用户用，内置全部 2,669 个官方图标，可直接安装，无需再补图标。
+            - `astrbot_plugin_stalzone_full.zip`：GitHub 用户用，内置全部 2,670 个图标，可直接安装，无需再补图标。
 
             物品 ID、名称、品质、类别、图标与属性来自 EXBO 官方物品库（`EXBO-Studio/stalzone-database`），中文名由社区 overlay 维护。
 

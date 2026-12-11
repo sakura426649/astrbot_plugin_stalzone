@@ -181,6 +181,8 @@ def _build_item(
             "official_icon": _official_icon_relative(official_category, item_id),
             "source": "official",
         }
+        if existing.get("auction_id"):
+            item["auction_id"] = str(existing["auction_id"]).strip()
     else:
         item = {
             "id": item_id,
@@ -194,6 +196,8 @@ def _build_item(
             "icon": str(existing.get("icon") or ""),
             "source": "supplemental",
         }
+        if existing.get("auction_id"):
+            item["auction_id"] = str(existing["auction_id"]).strip()
     return item
 
 
