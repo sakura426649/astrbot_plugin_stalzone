@@ -2546,7 +2546,7 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(plugin._arsenal_prices["test-item"]["price"], 130)
         self.assertTrue(plugin._arsenal_cache_path.exists())
 
-    async def test_arsenal_uses_catalog_id_and_marks_unmarketable(self):
+    async def test_arsenal_uses_mapped_auction_id_and_marks_unmarketable(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         plugin = self.make_plugin()
@@ -2575,7 +2575,7 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
 
         plugin._make_client = lambda: BadClient()  # type: ignore[assignment]
         await plugin._refresh_arsenal_snapshot()
-        self.assertEqual(BadClient.calls, ["jptUfEGC"])
+        self.assertEqual(BadClient.calls, ["771lj"])
         self.assertTrue(plugin._arsenal_prices["laptop"]["unavailable"])
         view = plugin._arsenal_view()
         entry = next(item for item in view["entries"] if item["name"] == "笔记本电脑")

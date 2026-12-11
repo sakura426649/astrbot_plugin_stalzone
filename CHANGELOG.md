@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.23.2 - 2026-12-12
+
+### Fixed
+
+- The Arsenal background price refresh now resolves the short `auction_id` from the item index when an arsenal row's handbook `catalog_id` differs from the auction ID. Previously seven auction-priced arsenal entries (PDA Spare Parts, Factory Tool Set, Rare Alloy Components, Graft of Glowing Skin, Medical Instruments, Pack of Weapon Components (Master), Solenoid) queried the handbook ID, received `400 Invalid item id`, and fell back to reference/seed prices. Interactive `/sz 拍卖`, `/sz 拍卖历史` and the LLM auction tools already used the mapping in 1.23.1.
+
 ## 1.23.1 - 2026-12-12
 
 ### Fixed

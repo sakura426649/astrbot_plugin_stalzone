@@ -343,7 +343,7 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-PLUGIN_VERSION = "1.23.1"
+PLUGIN_VERSION = "1.23.2"
 ARSENAL_CACHE_VERSION = 7
 PLUGIN_NAME = "astrbot_plugin_stalzone"
 PLUGIN_REPO = "sakura426649/astrbot_plugin_stalzone"
@@ -3346,6 +3346,25 @@ class StalzonePlugin(Star):
                     item_id, limit=200, offset=0
                 )
 
+    def _arsenal_auction_item_id(self, item: dict[str, Any]) -> str:
+        """Return the auction ID for an arsenal row.
+
+        Arsenal snapshots use the handbook ``catalog_id``.  Some catalog IDs
+        (resources, component packs) are rejected by the auction API, while
+        the item index carries the real short auction ID.
+        """
+        item_id = str(
+            item.get("catalog_id") or item.get("lunar_id") or ""
+        ).strip()
+        if not item_id:
+            return ""
+        indexed = self.item_index.get(item_id) if self.item_index else None
+        if indexed:
+            mapped = str(indexed.get("auction_id") or "").strip()
+            if mapped:
+                return mapped
+        return item_id
+
     async def _refresh_arsenal_snapshot(self) -> None:
         if not self._arsenal_static:
             return
@@ -3368,13 +3387,9 @@ class StalzonePlugin(Star):
                     for item in self._arsenal_static:
                         if str(item.get("price_source") or "") != "auction":
                             continue
-                        # catalog_id is the official item ID; lunar_id is a
-                        # Lunar-internal key and can point at a different item.
-                        item_id = str(
-                            item.get("catalog_id")
-                            or item.get("lunar_id")
-                            or ""
-                        ).strip()
+                        # catalog_id is the official handbook ID; some items
+                        # need the shorter auction ID stored in the index.
+                        item_id = self._arsenal_auction_item_id(item)
                         if not item_id or not item.get("accepted", True):
                             continue
                         try:
