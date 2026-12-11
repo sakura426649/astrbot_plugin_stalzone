@@ -2847,6 +2847,10 @@ class ItemIndexTests(unittest.TestCase):
             ("jptUfEGC", "771lj"),
             ("GpdSXQyq", "y4g93"),
             ("rdt1m5ve", "dm6l2"),
+            ("AeEpXAZ4", "j0gv7"),
+            ("UYdYvayN", "9d1p0"),
+            ("coh7j2hn", "z3o52"),
+            ("wvg0t4vw", "wj3jz"),
         ):
             self.assertEqual(self.index.get(item_id).get("auction_id"), auction_id)
         details = self.index.get_details("jRe3XTrk")

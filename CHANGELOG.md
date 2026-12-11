@@ -3,6 +3,14 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.23.3 - 2026-12-12
+
+### Fixed
+
+- Added 18 missing `auction_id` mappings for existing event boxes/cases (`other/boxes`), including Huge Gift (`AeEpXAZ4` → `j0gv7`), Black Present (`UYdYvayN` → `9d1p0`), Combat Set (`coh7j2hn` → `z3o52`), Sponsors Gift (`uac9k9lr` → `j0g17`) and X-Mas Tree Level 1/6/7 cases. These items were already in the item library but their handbook IDs returned `400 Invalid item id`, so `/sz 拍卖` fell back to “not supported”.
+- The box mappings were found by scanning all existing `other/boxes` entries through the wiki auction lots endpoint; 18 had active lots and a short ID. Boxes with no active lots cannot be mapped until they are listed again.
+- Total explicit `auction_id` mappings is now 57.
+
 ## 1.23.2 - 2026-12-12
 
 ### Fixed
