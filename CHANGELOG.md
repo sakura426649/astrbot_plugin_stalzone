@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.23.4 - 2026-12-12
+
+### Fixed
+
+- Re-ran the event-box mapping audit on the **RU** auction, where activity is much higher. Found 16 more short IDs for boxes that had no EU listings (Anomalous Freeze Crate, Black Market Style Case, all remaining X-Mas Tree cases, Cursed Fire Crate, Frost Researcher Crate, Gladiator Loot, Past Blizzard Crate, Reaper's Legacy, Shattered Reflection, ZIVCAS/Crow/Blizzard style cases, etc.). Total explicit `auction_id` mappings is now 73.
+- The short auction ID is region-independent; e.g. Huge Gift returns `j0gv7` on both RU and EU. The plugin still queries the region requested by the user/config; RU is only used for reverse-engineering mappings because it has more active lots.
+
 ## 1.23.3 - 2026-12-12
 
 ### Fixed
