@@ -3,6 +3,14 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.23.5 - 2026-12-12
+
+### Fixed
+
+- Completed the RU-side per-item mapping audit of all remaining supplemental items (196 targets). Found and added **115** more `auction_id` mappings, bringing the total to **188**. Covered ammo crates/pouches, junk/resources (cigarettes, animal parts, protoartifacts, tools), component packs/components, season passes, barter schematics #1–#4 and placeable structures.
+- Remaining: 33 mixed-case IDs still have no active WIKI lots (24 empty, 7 HTTP 500, 2 HTTP 404); 44 short-ID entries are unverified; 4 short IDs were confirmed unchanged. These need re-checking when listings appear.
+- The audit report is local-only at `dist/item-id-audit-2026-12-12.md`; it is not shipped in the plugin package.
+
 ## 1.23.4 - 2026-12-12
 
 ### Fixed
