@@ -343,7 +343,7 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-PLUGIN_VERSION = "1.23.5"
+PLUGIN_VERSION = "1.24.0"
 ARSENAL_CACHE_VERSION = 7
 PLUGIN_NAME = "astrbot_plugin_stalzone"
 PLUGIN_REPO = "sakura426649/astrbot_plugin_stalzone"
@@ -392,6 +392,7 @@ CONFIG_PATHS = {
     "price_watch_auction_alerts": ("price_watch", "price_watch_auction_alerts"),
     "price_watch_ttl_days": ("price_watch", "price_watch_ttl_days"),
     "auto_update": ("maintenance", "auto_update"),
+    "auto_update_time": ("maintenance", "auto_update_time"),
 }
 CONFIG_DEFAULTS = {
     "client_id": "",
@@ -425,7 +426,8 @@ CONFIG_DEFAULTS = {
     "price_watch_group_restrict": False,
     "price_watch_auction_alerts": True,
     "price_watch_ttl_days": 7,
-    "auto_update": True,
+    "auto_update": False,
+    "auto_update_time": "",
 }
 _MISSING = object()
 CONFIG_OLD_DEFAULTS = {
@@ -879,7 +881,7 @@ USAGE = {
     ),
     "alias_add": (
         "用法：/sz 起别名 <物品名/ID> <别名>\n"
-        "说明：为物品添加可搜索别名；只追加不替换，可重复添加多个；仅管理员可用\n"
+        "说明：为物品添加可搜索别名；只追加不替换，可重复添加多个；AstrBot 管理员 / QQ 群主 / QQ 群管理员可用\n"
         "参数：\n"
         "  物品   必填，中文名 / 英文名 / 物品ID\n"
         "  别名   必填，最长 80 字符\n"
@@ -889,7 +891,7 @@ USAGE = {
     ),
     "item_rename": (
         "用法：/sz 改名 <物品名/ID> <新名称>\n"
-        "说明：修改物品的显示名称；旧名称会自动保留为别名；仅管理员可用\n"
+        "说明：修改物品的显示名称；旧名称会自动保留为别名；AstrBot 管理员 / QQ 群主 / QQ 群管理员可用\n"
         "参数：\n"
         "  物品     必填，中文名 / 英文名 / 物品ID\n"
         "  新名称   必填，最长 80 字符\n"
@@ -905,7 +907,7 @@ USAGE = {
     ),
     "alias_remove": (
         "用法：/sz 删除别名 <物品名/ID> <别名>\n"
-        "说明：删除一条自定义别名；仅管理员可用\n"
+        "说明：删除一条自定义别名；AstrBot 管理员 / QQ 群主 / QQ 群管理员可用\n"
         "示例：\n"
         "  /sz 删除别名 原子 小原子"
     ),
@@ -1004,6 +1006,21 @@ USAGE = {
         "  /sz 拍卖显示模式 0\n"
         "  /sz 拍卖显示模式 全部"
     ),
+    "auto_update": (
+        "用法：/sz 自动更新 [开启|关闭] [HH:MM]\n"
+        "说明：查看或修改自动更新状态；默认关闭，开启后静默检查并更新插件\n"
+        "参数：\n"
+        "  开启   可选，开启自动更新；可在后面附时间，如 开启 04:30\n"
+        "  关闭   可选，关闭自动更新\n"
+        "  时间   可选，单独设置每天检查时间（UTC+8），如 时间 04:30\n"
+        "  清除时间 可选，清除定时；未设置时启动后检查一次，之后每 24 小时一次\n"
+        "权限：AstrBot 管理员 / QQ 群主 / QQ 群管理员\n"
+        "示例：\n"
+        "  /sz 自动更新\n"
+        "  /sz 自动更新 开启\n"
+        "  /sz 自动更新 开启 04:30\n"
+        "  /sz 自动更新 关闭"
+    ),
 }
 
 USAGE_META = {
@@ -1025,6 +1042,7 @@ USAGE_META = {
     "alert": ("风暴提醒设置", "ALERT", "#FF7A5C"),
     "set_region": ("默认区服设置", "REGION", "#54D6A1"),
     "auction_mode": ("拍卖显示模式", "DISPLAY MODE", "#FFB454"),
+    "auto_update": ("自动更新设置", "AUTO UPDATE", "#54D6A1"),
 }
 
 
@@ -1054,7 +1072,7 @@ class StalzonePlugin(Star):
         self._last_command_at: dict[str, float] = {}
         self._started_at = time.monotonic()
         data_dir = self._cache_dir()
-        self._migrate_auto_update_default(data_dir)
+        self._migrate_auto_update_disabled(data_dir)
         self._migrate_price_watch_low_power(data_dir)
         self._migrate_font_weight_default(data_dir)
         runtime_index = self._ensure_runtime_item_index(data_dir)
@@ -1839,26 +1857,28 @@ class StalzonePlugin(Star):
                     exc_info=True,
                 )
 
-    def _migrate_auto_update_default(self, data_dir: Path) -> None:
-        """Enable auto-update once for installs that still have the old default.
+    def _migrate_auto_update_disabled(self, data_dir: Path) -> None:
+        """Turn off the old default-enabled auto-update once.
 
-        A marker keeps a later explicit opt-out from being undone on restart.
+        Installs that ran the v1 migration were opted in without an explicit
+        choice.  A v2 marker keeps a later `/sz 自动更新 开启` from being
+        undone on restart.
         """
-        marker = data_dir / "auto_update_default_v1.marker"
+        marker = data_dir / "auto_update_default_v2.marker"
         if marker.exists():
             return
         try:
-            if not self._cfg_bool("auto_update", True):
-                self._set_cfg("auto_update", True)
+            v1 = data_dir / "auto_update_default_v1.marker"
+            if v1.exists() and self._cfg_bool("auto_update", False):
+                self._set_cfg("auto_update", False)
                 self._persist_config()
                 logger.info(
-                    "STALZONE auto-update default migrated to enabled "
-                    "(startup + daily 04:00 check); set auto_update=false "
-                    "to opt out"
+                    "STALZONE auto-update default migrated to disabled; "
+                    "use /sz 自动更新 开启 to opt in"
                 )
         except Exception:
             logger.debug(
-                "STALZONE auto-update default migration failed",
+                "STALZONE auto-update disable migration failed",
                 exc_info=True,
             )
         finally:
@@ -1867,7 +1887,7 @@ class StalzonePlugin(Star):
                 marker.write_text("1", encoding="utf-8")
             except OSError:
                 logger.debug(
-                    "STALZONE auto-update migration marker could not be written"
+                    "STALZONE auto-update v2 marker could not be written"
                 )
 
     def _migrate_font_weight_default(self, data_dir: Path) -> None:
@@ -3091,15 +3111,21 @@ class StalzonePlugin(Star):
 
     def _start_auto_update(self) -> None:
         # Keep the daily loop alive even while the option is off, so enabling
-        # it in the WebUI does not require a plugin reload. GitHub updates do
-        # not depend on STALZONE API credentials.
+        # it in the WebUI or via /sz 自动更新 does not require a reload.
         if self._update_auto_task is not None and not self._update_auto_task.done():
             return
         self._update_auto_task = asyncio.create_task(self._update_auto_loop())
-        if self._cfg_bool("auto_update", True):
+        if self._cfg_bool("auto_update", False):
+            label = self._auto_update_time_label(
+                self._cfg("auto_update_time", "")
+            )
+            schedule = (
+                f"daily at {label} UTC+8"
+                if label
+                else "startup then every 24 hours"
+            )
             logger.info(
-                "STALZONE automatic plugin update enabled "
-                "(startup check + daily 04:00 UTC+8)"
+                "STALZONE automatic plugin update enabled (%s)", schedule
             )
 
     @staticmethod
@@ -5788,7 +5814,7 @@ class StalzonePlugin(Star):
             return self._with_render_sub(result, "watch")
         if pending.kind in {"alias_add", "alias_remove", "item_rename"}:
             if not self._event_is_name_admin(event):
-                return "该名称管理操作仅 AstrBot 管理员可用。"
+                return "该名称管理操作仅 AstrBot 管理员、QQ 群主或群管理员可用。"
             if not pending.value:
                 return "候选操作缺少要写入的别名/新名称，请重新发送指令。"
             async with self._item_db_lock:
@@ -5840,15 +5866,8 @@ class StalzonePlugin(Star):
     # --------------------------------------------------------------- self update
     @staticmethod
     def _event_is_name_admin(event: Any) -> bool:
-        """Name changes are global, so only the bot administrator may run them."""
-        checker = getattr(event, "is_admin", None)
-        if callable(checker):
-            try:
-                if bool(checker()):
-                    return True
-            except Exception:
-                pass
-        return str(getattr(event, "role", "") or "").lower() == "admin"
+        """Alias/name operations allow bot admins and QQ group managers."""
+        return StalzonePlugin._event_is_admin(event)
 
     @staticmethod
     def _event_is_admin(event: Any) -> bool:
@@ -6327,15 +6346,41 @@ class StalzonePlugin(Star):
         return False, 0, "本地常用物品图标完整，使用轻量包"
 
     @staticmethod
-    def _auto_update_due(now: datetime, last_check: datetime | None) -> bool:
-        """Startup check once, then the first poll after 04:00 UTC+8 each day."""
+    def _parse_auto_update_time(value: Any) -> tuple[int, int] | None:
+        text = str(value or "").strip()
+        if not text:
+            return None
+        match = re.fullmatch(r"([01]?\d|2[0-3]):([0-5]\d)", text)
+        if not match:
+            return None
+        return int(match.group(1)), int(match.group(2))
+
+    @classmethod
+    def _auto_update_time_label(cls, value: Any) -> str:
+        parsed = cls._parse_auto_update_time(value)
+        return f"{parsed[0]:02d}:{parsed[1]:02d}" if parsed else ""
+
+    @staticmethod
+    def _auto_update_due(
+        now: datetime,
+        last_check: datetime | None,
+        time_text: str = "",
+    ) -> bool:
+        """Startup check once, then daily at the configured time or every 24h."""
         if last_check is None:
             return True
-        if now.hour < 4:
+        parsed = StalzonePlugin._parse_auto_update_time(time_text)
+        if parsed is None:
+            return (now - last_check).total_seconds() >= 86400
+        hour, minute = parsed
+        target = now.replace(
+            hour=hour, minute=minute, second=0, microsecond=0
+        )
+        if now < target:
             return False
-        if last_check.date() == now.date() and last_check.hour >= 4:
+        if last_check >= target:
             return False
-        # Avoid an immediate second check when startup happens just before 04:00.
+        # Avoid an immediate second check when startup happens just before target.
         return (now - last_check).total_seconds() >= 600
 
     async def _update_auto_loop(self) -> None:
@@ -6343,9 +6388,13 @@ class StalzonePlugin(Star):
             await asyncio.sleep(60)
             last_check: datetime | None = None
             while True:
-                if self._cfg_bool("auto_update", True):
+                if self._cfg_bool("auto_update", False):
                     now = datetime.now(CST)
-                    if self._auto_update_due(now, last_check):
+                    if self._auto_update_due(
+                        now,
+                        last_check,
+                        str(self._cfg("auto_update_time", "") or ""),
+                    ):
                         try:
                             result = await self._run_self_update(None, auto=True)
                             logger.info("STALZONE automatic update: %s", result)
@@ -6401,7 +6450,7 @@ class StalzonePlugin(Star):
     async def _auto_item_db_sync(self) -> None:
         try:
             await asyncio.sleep(120)
-            if not self._cfg_bool("auto_update", True):
+            if not self._cfg_bool("auto_update", False):
                 return
             if self._item_db_lock.locked() or self._update_lock.locked():
                 return
@@ -7055,6 +7104,79 @@ class StalzonePlugin(Star):
         suffix = "" if saved else "（配置保存失败，重启后可能失效）"
         return f"默认区服已切换为 {value.upper()}{suffix}。"
 
+    def _auto_update_status_text(self) -> str:
+        enabled = self._cfg_bool("auto_update", False)
+        label = self._auto_update_time_label(
+            self._cfg("auto_update_time", "")
+        )
+        state = "已开启" if enabled else "已关闭"
+        schedule = (
+            f"每天 {label}（UTC+8）"
+            if label
+            else "启动后检查一次，之后每 24 小时检查一次"
+        )
+        return f"自动更新：{state}" + chr(10) + f"定时：{schedule}"
+
+    def _handle_auto_update(self, argument: str) -> str:
+        raw = str(argument or "").strip()
+        if not raw or raw.lower() in {"状态", "status"}:
+            return self._auto_update_status_text()
+        parts = raw.split(maxsplit=1)
+        action = parts[0].strip().lower()
+        rest = parts[1].strip() if len(parts) > 1 else ""
+        enabled_actions = {"开启", "开", "打开", "on", "enable", "true", "1"}
+        disabled_actions = {"关闭", "关", "关掉", "off", "disable", "false", "0"}
+        time_actions = {"时间", "定时", "设置时间", "设置定时", "time"}
+        clear_actions = {"清除时间", "清除定时", "清除", "默认时间", "clear", "reset"}
+        if action in enabled_actions:
+            if rest:
+                parsed = self._parse_auto_update_time(rest)
+                if parsed is None:
+                    return "时间格式应为 HH:MM，例如 04:30。"
+                self._set_cfg(
+                    "auto_update_time", f"{parsed[0]:02d}:{parsed[1]:02d}"
+                )
+            self._set_cfg("auto_update", True)
+            saved = self._persist_config()
+            suffix = "" if saved else "（配置保存失败，重启后可能失效）"
+            return f"自动更新已开启{suffix}。" + chr(10) + self._auto_update_status_text().splitlines()[1]
+        if action in disabled_actions:
+            self._set_cfg("auto_update", False)
+            saved = self._persist_config()
+            suffix = "" if saved else "（配置保存失败，重启后可能失效）"
+            return f"自动更新已关闭{suffix}。"
+        if action in time_actions or self._parse_auto_update_time(raw):
+            value = rest if action in time_actions else raw
+            parsed = self._parse_auto_update_time(value)
+            if parsed is None:
+                return "时间格式应为 HH:MM，例如 04:30。"
+            self._set_cfg(
+                "auto_update_time", f"{parsed[0]:02d}:{parsed[1]:02d}"
+            )
+            saved = self._persist_config()
+            suffix = "" if saved else "（配置保存失败，重启后可能失效）"
+            label = self._auto_update_time_label(
+                self._cfg("auto_update_time", "")
+            )
+            enabled = self._cfg_bool("auto_update", False)
+            return (
+                f"自动更新定时已设置为每天 {label}（UTC+8）{suffix}。"
+                + chr(10)
+                + f"当前状态：{'已开启' if enabled else '已关闭'}"
+            )
+        if action in clear_actions:
+            self._set_cfg("auto_update_time", "")
+            saved = self._persist_config()
+            suffix = "" if saved else "（配置保存失败，重启后可能失效）"
+            enabled = self._cfg_bool("auto_update", False)
+            return (
+                f"已清除自动更新定时{suffix}；未设置时启用后会在启动时检查一次，"
+                f"之后每 24 小时检查一次。"
+                + chr(10)
+                + f"当前状态：{'已开启' if enabled else '已关闭'}"
+            )
+        return USAGE["auto_update"]
+
     def _handle_auction_mode(self, argument: str) -> str:
         value = str(argument or "").strip().lower()
         modes = {
@@ -7135,10 +7257,10 @@ class StalzonePlugin(Star):
         privileged = self._event_is_admin(event)
         if sub in {"alias_add", "item_rename", "alias_remove"} and not self._event_is_name_admin(event):
             yield event.plain_result(
-                "该名称管理操作仅 AstrBot 管理员可用。"
+                "该名称管理操作仅 AstrBot 管理员、QQ 群主或群管理员可用。"
             )
             return
-        if sub in {"alert", "set_region", "auction_mode"}:
+        if sub in {"alert", "set_region", "auction_mode", "auto_update"}:
             if not privileged:
                 yield event.plain_result(
                     "该指令仅 AstrBot 管理员、QQ 群主或群管理员可用。"
@@ -7148,6 +7270,8 @@ class StalzonePlugin(Star):
                 result = await self._handle_alert_setting(arg, event)
             elif sub == "set_region":
                 result = self._handle_set_region(arg)
+            elif sub == "auto_update":
+                result = self._handle_auto_update(arg)
             else:
                 result = self._handle_auction_mode(arg)
             if result:

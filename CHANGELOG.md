@@ -3,6 +3,18 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.24.0 - 2026-12-18
+
+### Added
+
+- `/sz 自动更新 [开启|关闭] [HH:MM]` shows or changes automatic update state. Default is now **off**; enabling without a time checks once at startup and then every 24 hours, while setting a time (e.g. `开启 04:30`) checks daily at that UTC+8 time. `时间 HH:MM` and `清除时间` are also supported, and `auto_update_time` can be edited in the WebUI.
+- Alias/name operations (`/sz 起别名`, `/sz 改名`, `/sz 删除别名`) are now allowed for AstrBot admins, QQ group owners and QQ group admins (previously only AstrBot admins).
+
+### Changed
+
+- The old default-enabled auto-update migration is retired: existing installs that were auto-enabled by the v1 migration are turned off once (v2 marker); a later manual `/sz 自动更新 开启` is preserved across restarts.
+- Help/usage text, config schema and README now describe the new auto-update command/time and the relaxed name-management permissions.
+
 ## 1.23.5 - 2026-12-12
 
 ### Fixed

@@ -7,7 +7,7 @@
 Auction · Emissions · Players · Clans · Items · Candidates · Season Pass
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.23.5-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.24.0-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -37,7 +37,7 @@ Real-time data comes from the official API. Credentials stay in AstrBot configur
 | Artifact appraisal | `/sz 估价` estimates artifact prices from recent sales and active buyouts: if the official 200-row history has fewer than 10 matching quality/level samples, it merges the first page of the quality-specific SC CORE archive; min/max/median, P25/P75, current lowest active buyout, `+0`–`+15` level breakdown, quality split and a fair-buy line; artifacts only |
 | Price watch | `/sz 关注` alerts on artifact buyouts/auctions; a buyout hit alerts then cancels the task, an auction hit only alerts; absolute/relative thresholds and price caps; own entries pinned in the session list. The official API only exposes listings 10 minutes after creation, so alerts trail the in-game market by at least 10 minutes plus up to one polling interval |
 | Candidates | Two-column cards with index, quality-colored name, ID/category and icon; top 20 only; alias/rename ambiguity continues through the same candidate flow |
-| Name management | Admin-only alias add/list/remove and display-name rename; aliases are additive, old names are preserved as aliases, collisions are checked globally |
+| Name management | Alias add/list/remove and display-name rename; bot admins, QQ group owners and group admins may modify them; aliases are additive, old names are preserved as aliases, collisions are checked globally |
 | Balance | 172 official patch notes from 2023–2026 plus the full 2026-12-02 patch (armor, 10 mm ammo, weapons, artifacts, modules), extracted per item |
 | Season roadmap | `/sz 千里眼` / `roadmap` / `时间轴` sends a three-column season timeline (Dec/Jan/Feb) with color-coded event types, active/next markers, and the current date/season range; update `roadmap.json` for a new season |
 | Season Pass | Local XP/level prediction aligned to the Wednesday 12:00 reset; groups final levels by overload total (deducted up to 15/day), today’s task completion, and dynamic current-week ranges. Reward chains show `15 tier (3 levels) + 45 tier (5 levels)`; claimed tiers are greyed out with a checkmark and are not added again |
@@ -88,10 +88,10 @@ Source: the official winter season roadmap on Steam; Chinese names follow commun
 | `/sz item <name/ID> [quality] [category]` | Item stats, description, category and icon, including the name-index aliases |
 | `/sz 图标 / 图像 / icon / 图例 <name/ID> [quality] [category]` | Same lookup and filters as the item command, but returns only the item icon image |
 | `/sz candidate <number>` | Replay the previous query with a candidate; also continues a pending alias/rename action |
-| `/sz alias <item/ID> <alias>` | Add a searchable alias (admin; additive only) |
-| `/sz rename <item/ID> <new name>` | Change display name and keep the old name as an alias (admin) |
+| `/sz alias <item/ID> <alias>` | Add a searchable alias (bot admin / group owner / group admin; additive only) |
+| `/sz rename <item/ID> <new name>` | Change display name and keep the old name as an alias (bot admin / group owner / group admin) |
 | `/sz aliases <item/ID>` | Show display name, English name, ID and aliases |
-| `/sz removealias <item/ID> <alias>` | Remove a custom alias (admin) |
+| `/sz removealias <item/ID> <alias>` | Remove a custom alias (bot admin / group owner / group admin) |
 | `/sz balance <item>` | Official balance-change history |
 | `/sz pass <level> <daily> [overload total] <days>` | Season-pass level prediction grouped by overload total (deducted up to 15/day), today completion, and weekly task ranges |
 | `/sz clan <name/tag/UUID>` | Clan profile; parenthesized tags take priority and any tag length works |
@@ -99,6 +99,7 @@ Source: the official winter season roadmap on Steam; Chinese names follow commun
 | `/sz operations [map]` | Recent operation sessions |
 | `/sz regions` | Official region list |
 | `/sz 检查` / `/sz 物品库检查` / `/sz 物品库更新` | Check full icons, then supplement the index/icons from the official EXBO database; keeps existing Chinese and writes blank translation slots (admin) |
+| `/sz 自动更新 [开启|关闭] [HH:MM]` | Show or change automatic update state and optional daily check time (UTC+8); default off | `/sz 自动更新 开启 04:30`; `/sz 自动更新 关闭` |
 | `/sz diag` / `/sz 状态` | Runtime, API health/circuit breaker, auto-alert status, data, cache, storage and render status (no secrets) |
 | `/sz help` | Image help menu |
 
@@ -116,7 +117,8 @@ The WebUI groups settings under **API & region / Display & images / Query behavi
 | `api_base` | production | `https://eapi.stalzone.com`; use `https://dapi.stalzone.com` for the demo environment |
 | `render_mode` | `auto` | `auto`, `text` or `image` |
 | `auction_display_mode` | `aggregate` | `aggregate` (quantities grouped, 30-row limits) or `full` (render every fetched active lot, no aggregation/truncation) |
-| `auto_update` | `true` | Check GitHub Releases once at startup and again after 04:00 UTC+8 each day, then update automatically when a newer version exists |
+| `auto_update` | `false` | Enable automatic updates; default off, toggle with `/sz 自动更新 开启/关闭`; updates automatically when a newer version exists |
+| `auto_update_time` | empty | Optional daily check time `HH:MM` (UTC+8); empty checks once at startup then every 24 hours |
 | `font_path` | empty | Optional CJK font path for Linux; auto-detects AstrBot `/usr/share/fonts/astrbot/NotoSansSC-VF.ttf`, Noto CJK, WenQuanYi and Microsoft YaHei. Variable fonts are pinned to Regular 400 |
 | `font_scale` | `1.00` | Global text scale: `0.90` small / `1.00` standard / `1.10` large / `1.20` extra large; preview first in the Font preview page |
 | `font_weight` | `600` | Font weight `300`–`700`, default 600 semi-bold; applies to variable fonts only; static fonts need the matching weight file |

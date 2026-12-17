@@ -1509,45 +1509,105 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("完整包", reason)
         self.assertEqual(main_module._version_key("v1.5.2"), (1, 5, 2))
 
-    def test_auto_update_schedule_and_one_time_default_migration(self):
+    def test_auto_update_schedule_and_default_disabled_migration(self):
         cst = timezone(timedelta(hours=8))
         due = main_module.StalzonePlugin._auto_update_due
         self.assertTrue(due(datetime(2026, 11, 28, 12, tzinfo=cst), None))
+        # No configured time: startup check, then every 24 hours.
+        now = datetime(2026, 11, 28, 12, tzinfo=cst)
+        self.assertFalse(due(now, now - timedelta(hours=23)))
+        self.assertTrue(due(now, now - timedelta(hours=24)))
+        # Configured daily time, e.g. 04:30 UTC+8.
         yesterday = datetime(2026, 11, 27, 23, 0, tzinfo=cst)
         self.assertFalse(
-            due(datetime(2026, 11, 28, 3, 59, tzinfo=cst), yesterday)
+            due(datetime(2026, 11, 28, 4, 29, tzinfo=cst), yesterday, "04:30")
         )
         self.assertTrue(
-            due(datetime(2026, 11, 28, 4, 0, tzinfo=cst), yesterday)
+            due(datetime(2026, 11, 28, 4, 30, tzinfo=cst), yesterday, "04:30")
         )
         self.assertTrue(
             due(
-                datetime(2026, 11, 28, 4, 0, tzinfo=cst),
-                datetime(2026, 11, 28, 0, 30, tzinfo=cst),
+                datetime(2026, 11, 28, 4, 30, tzinfo=cst),
+                datetime(2026, 11, 28, 4, 20, tzinfo=cst),
+                "04:30",
             )
         )
         self.assertFalse(
             due(
-                datetime(2026, 11, 28, 4, 0, tzinfo=cst),
-                datetime(2026, 11, 28, 3, 59, tzinfo=cst),
+                datetime(2026, 11, 28, 4, 30, tzinfo=cst),
+                datetime(2026, 11, 28, 4, 25, tzinfo=cst),
+                "04:30",
             )
         )
         self.assertFalse(
             due(
-                datetime(2026, 11, 28, 20, 0, tzinfo=cst),
-                datetime(2026, 11, 28, 4, 1, tzinfo=cst),
+                datetime(2026, 11, 28, 5, 0, tzinfo=cst),
+                datetime(2026, 11, 28, 4, 31, tzinfo=cst),
+                "04:30",
             )
         )
+        # Invalid time falls back to the 24-hour interval.
+        self.assertTrue(due(now, now - timedelta(hours=24), "25:99"))
         with tempfile.TemporaryDirectory() as raw:
             plugin = self.make_plugin()
-            plugin.config["auto_update"] = False
+            self.assertFalse(plugin._cfg_bool("auto_update", False))
             root = Path(raw)
-            plugin._migrate_auto_update_default(root)
-            self.assertTrue(plugin._cfg_bool("auto_update", True))
-            self.assertTrue((root / "auto_update_default_v1.marker").is_file())
-            plugin.config["auto_update"] = False
-            plugin._migrate_auto_update_default(root)
-            self.assertFalse(plugin._cfg_bool("auto_update", True))
+            (root / "auto_update_default_v1.marker").write_text(
+                "1", encoding="utf-8"
+            )
+            plugin.config["auto_update"] = True
+            plugin._migrate_auto_update_disabled(root)
+            self.assertFalse(plugin._cfg_bool("auto_update", False))
+            self.assertTrue(
+                (root / "auto_update_default_v2.marker").is_file()
+            )
+            plugin.config["auto_update"] = True
+            plugin._migrate_auto_update_disabled(root)
+            self.assertTrue(plugin._cfg_bool("auto_update", False))
+
+    def test_auto_update_command_toggle_and_time(self):
+        plugin = self.make_plugin()
+        self.assertIn("已关闭", plugin._handle_auto_update(""))
+        opened = plugin._handle_auto_update("开启 04:30")
+        self.assertIn("已开启", opened)
+        self.assertIn("04:30", opened)
+        self.assertTrue(plugin._cfg_bool("auto_update", False))
+        self.assertEqual(plugin._cfg("auto_update_time", ""), "04:30")
+        timed = plugin._handle_auto_update("时间 23:15")
+        self.assertIn("23:15", timed)
+        self.assertEqual(plugin._cfg("auto_update_time", ""), "23:15")
+        cleared = plugin._handle_auto_update("清除时间")
+        self.assertIn("已清除", cleared)
+        self.assertEqual(plugin._cfg("auto_update_time", ""), "")
+        self.assertIn("时间格式", plugin._handle_auto_update("开启 25:00"))
+        closed = plugin._handle_auto_update("关闭")
+        self.assertIn("已关闭", closed)
+        self.assertFalse(plugin._cfg_bool("auto_update", False))
+
+    async def test_auto_update_command_dispatch_and_group_admin(self):
+        plugin = self.make_plugin()
+        denied = await collect(plugin, "/sz 自动更新 开启 04:30")
+        self.assertIn("仅 AstrBot 管理员", denied)
+        self.assertFalse(plugin._cfg_bool("auto_update", False))
+
+        class GroupAdminEvent(FakeEvent):
+            def __init__(self, text: str):
+                super().__init__(text)
+                self.message_obj = types.SimpleNamespace(
+                    raw_message={"sender": {"role": "admin"}},
+                    sender=types.SimpleNamespace(user_id="1"),
+                    group=None,
+                )
+
+        results = []
+        async for item in plugin.sz(
+            GroupAdminEvent("/sz 自动更新 开启 04:30")
+        ):
+            results.append(item[1])
+        text = chr(10).join(results)
+        self.assertIn("已开启", text)
+        self.assertTrue(plugin._cfg_bool("auto_update", False))
+        self.assertEqual(plugin._cfg("auto_update_time", ""), "04:30")
 
     def test_item_db_daily_sync_guards_today(self):
         plugin = self.make_plugin()
@@ -2122,6 +2182,26 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(plugin.item_index.resolve("甲")[0]["id"], "a")
             removed = await run("/sz 删除别名 大字 小甲")
             self.assertIn("删除别名", removed)
+
+            class GroupAdminEvent(FakeEvent):
+                def __init__(self, text: str):
+                    super().__init__(text)
+                    self.message_obj = types.SimpleNamespace(
+                        raw_message={"sender": {"role": "admin"}},
+                        sender=types.SimpleNamespace(user_id="1"),
+                        group=None,
+                    )
+
+            group_results = []
+            async for item in plugin.sz(
+                GroupAdminEvent("/sz 起别名 大字 群管别名")
+            ):
+                group_results.append(item[1])
+            group_added = chr(10).join(group_results)
+            self.assertIn("已为", group_added)
+            self.assertEqual(
+                plugin.item_index.resolve("群管别名")[0]["id"], "a"
+            )
             denied = await collect(plugin, "/sz 起别名 大字 另一个")
             self.assertIn("仅 AstrBot 管理员", denied)
 
