@@ -873,6 +873,23 @@ class ItemIndex:
             ]
             if len(exact_artifacts) == 1:
                 return exact_artifacts[0], matches
+            # "LR-300" is both the active event weapon and the Chinese name
+            # of "LR-300 SG"; do not let the event weapon's exact English name
+            # hide the shared Chinese name.  An explicit "LR-300 SG" still
+            # bypasses this because the query no longer equals the base name.
+            chinese_exact = [
+                item
+                for item in matches
+                if q
+                and q == _normalize(_base_name(str(item.get("zh") or "")))
+            ]
+            chinese_plain = [
+                item
+                for item in chinese_exact
+                if not _PAREN_RE.search(str(item.get("zh") or ""))
+            ]
+            if len(chinese_plain) > 1:
+                return None, matches
             english = [
                 item
                 for item in matches
@@ -897,12 +914,6 @@ class ItemIndex:
             # "冰霜" is an exact Chinese artifact name; don't turn it into
             # candidates just because other items contain the same substring.
             # Weapon bases are deferred so "x95" still prefers the base rifle.
-            chinese_exact = [
-                item
-                for item in matches
-                if q
-                and q == _normalize(_base_name(str(item.get("zh") or "")))
-            ]
             if len(chinese_exact) == 1:
                 exact_item = chinese_exact[0]
                 exact_top = str(exact_item.get("cat") or "").split("/", 1)[0]

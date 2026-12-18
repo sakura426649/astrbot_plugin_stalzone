@@ -2796,12 +2796,16 @@ class ItemIndexTests(unittest.TestCase):
             ("开尔文", "y37zo"),
             ("新年 LR-300", "g40gp"),
             ("新年 PTRD", "zz7pn"),
-            ("LR-300", "zz2dn"),
             ("PTRD", "g4m6p"),
         ):
             item, matches = self.index.resolve(query)
             self.assertIsNotNone(item, query)
             self.assertEqual(item["id"], item_id)
+        ambiguous_lr, ambiguous_matches = self.index.resolve("LR-300")
+        self.assertIsNone(ambiguous_lr)
+        self.assertTrue(
+            {"5ln40", "zz2dn"} <= {item["id"] for item in ambiguous_matches}
+        )
         for item_id in ("2ovo6", "1pnr", "zz2dn", "g4m6p"):
             self.assertTrue(
                 (PLUGIN_ROOT / "item_icons" / f"{item_id}.png").is_file()
@@ -3114,6 +3118,15 @@ class ItemIndexTests(unittest.TestCase):
         # Ambiguous two-character weapon tokens show candidates instead of an
         # arbitrary suffix match.
         self.assertIsNone(self.index.resolve("m4")[0])
+        # "LR-300" is both the event weapon and the Chinese name of LR-300 SG;
+        # both must appear as candidates unless "SG" is specified explicitly.
+        lr300, lr300_matches = self.index.resolve("lr300")
+        self.assertIsNone(lr300)
+        self.assertTrue(
+            {"5ln40", "zz2dn"} <= {item["id"] for item in lr300_matches}
+        )
+        lr300_sg, _ = self.index.resolve("LR-300 SG")
+        self.assertEqual(lr300_sg["id"], "5ln40")
 
     def test_exact_chinese_artifact_name_wins(self):
         item, matches = self.index.resolve("冰霜")

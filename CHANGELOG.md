@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.24.1 - 2026-12-19
+
+### Fixed
+
+- `LR-300` now resolves to a candidate list instead of silently selecting `zz2dn` (the event LR-300). Both `5ln40` (LR-300 SG) and `zz2dn` share the Chinese name `LR-300`, so the resolver treats the shared non-parenthesized name as ambiguous and shows candidates; `LR-300 SG`（或 `lr300sg`）still resolves directly to `5ln40`.
+- Parenthesized variants such as `AK-308 (A)` no longer make base queries (`AK-308`) ambiguous; the base weapon still wins when the duplicate name is only a parenthesized variant.
+
 ## 1.24.0 - 2026-12-18
 
 ### Added
