@@ -7,7 +7,7 @@
 Auction · Emissions · Players · Clans · Items · Candidates · Season Pass
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.24.1-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.25.0-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -80,7 +80,7 @@ Source: the official winter season roadmap on Steam; Chinese names follow commun
 | --- | --- |
 | `/sz auction <item> [quality] [affix] [date] [count] [region]` | Active lots and sold history; weapon modules accept fuzzy affix filters; region is the last token and defaults to the configured region |
 | `/sz 拍卖历史 <item> [page] [quality] [region]` | No page: latest 200 official records; with page: third-party archive; optional quality filter; region is last | `/sz 拍卖历史 原子 红 eu`；`/sz 拍卖历史 KS-12 2 eu` |
-| `/sz 军械库` / `/sz arsenal` | Arsenal buy-list image with daily limits and 10K reputation cost | `/sz 军械库` |
+| `/sz 军械库` / `/sz arsenal` | Arsenal buy-list image with daily limits and 10K reputation cost; background refresh can be set to every N hours, daily at an hour, or off | `/sz 军械库` |
 | `/sz 千里眼` / `/sz roadmap` | Season roadmap timeline with active/next markers | `/sz 千里眼` |
 | `/sz emission [region]` | Time since the last emission and current status |
 | `/sz 风暴订阅 [cancel/status]` | One-shot subscription to the next storm (group mention, private DM) |
@@ -119,6 +119,9 @@ The WebUI groups settings under **API & region / Display & images / Query behavi
 | `auction_display_mode` | `aggregate` | `aggregate` (quantities grouped, 30-row limits) or `full` (render every fetched active lot, no aggregation/truncation) |
 | `auto_update` | `false` | Enable automatic updates; default off, toggle with `/sz 自动更新 开启/关闭`; updates automatically when a newer version exists |
 | `auto_update_time` | empty | Optional daily check time `HH:MM` (UTC+8); empty checks once at startup then every 24 hours |
+| `arsenal_refresh_mode` | `interval` | Arsenal refresh mode: `interval` every N hours / `daily` at fixed time / `off` |
+| `arsenal_refresh_hours` | `3` | Arsenal interval dropdown: 1/2/3/4/6/8/12/24 hours; interval mode only |
+| `arsenal_refresh_hour` | `12` | Arsenal daily refresh hour dropdown: 00:00–23:00 (UTC+8); daily mode only |
 | `font_path` | empty | Optional CJK font path for Linux; auto-detects AstrBot `/usr/share/fonts/astrbot/NotoSansSC-VF.ttf`, Noto CJK, WenQuanYi and Microsoft YaHei. Variable fonts are pinned to Regular 400 |
 | `font_scale` | `1.00` | Global text scale: `0.90` small / `1.00` standard / `1.10` large / `1.20` extra large; preview first in the Font preview page |
 | `font_weight` | `600` | Font weight `300`–`700`, default 600 semi-bold; applies to variable fonts only; static fonts need the matching weight file |
@@ -193,7 +196,7 @@ See [docs/maintenance.md](docs/maintenance.md) for aliases, balance updates and 
 `/sz 军械库` (also `arsenal`, `阿森纳`) sends a buy-list image for the current Arsenal. It uses 49 bundled item definitions and daily limits, English/Chinese names and local icons.
 
 - Prices for auction-priced items are computed in the background from the latest 200 official sale records, limited to the last 3 days, with 10% outliers removed and a median taken.
-- The refresh yields to foreground commands and runs about every 3 hours. A completed refresh swaps the whole in-memory snapshot and `arsenal_prices.json` at once, so half-updated prices are never shown.
+- The refresh yields to foreground commands and follows the WebUI maintenance setting: every N hours, daily at a fixed UTC+8 hour, or off. A completed refresh swaps the whole in-memory snapshot and `arsenal_prices.json` at once, so half-updated prices are never shown.
 - Fixed reference/recycle prices bypass the auction refresh; recycle entries are shown as a green `回收` label. Current fixed entries: Protoartifact 4,000; Strong Behemoth’s Eye 10,000 (reference); Detector Components 2,400; Antiseptic 750; Lymph 1,200 (recycle).
 - Price priority: manual price → official weighted 3-day median → bundled reference price. Missing/insufficient official data is labeled `参考`; special items such as the military radio transmitter, jewelry and resource crates use a manually maintained `manual_price`.
 - Daily limits, the item list and manual prices are a static snapshot; update them when the Arsenal rotation/limits change. Reset is shown as 12:00 UTC+8.

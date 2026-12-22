@@ -343,7 +343,7 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-PLUGIN_VERSION = "1.24.1"
+PLUGIN_VERSION = "1.25.0"
 ARSENAL_CACHE_VERSION = 7
 PLUGIN_NAME = "astrbot_plugin_stalzone"
 PLUGIN_REPO = "sakura426649/astrbot_plugin_stalzone"
@@ -393,6 +393,9 @@ CONFIG_PATHS = {
     "price_watch_ttl_days": ("price_watch", "price_watch_ttl_days"),
     "auto_update": ("maintenance", "auto_update"),
     "auto_update_time": ("maintenance", "auto_update_time"),
+    "arsenal_refresh_mode": ("maintenance", "arsenal_refresh_mode"),
+    "arsenal_refresh_hours": ("maintenance", "arsenal_refresh_hours"),
+    "arsenal_refresh_hour": ("maintenance", "arsenal_refresh_hour"),
 }
 CONFIG_DEFAULTS = {
     "client_id": "",
@@ -428,6 +431,9 @@ CONFIG_DEFAULTS = {
     "price_watch_ttl_days": 7,
     "auto_update": False,
     "auto_update_time": "",
+    "arsenal_refresh_mode": "interval",
+    "arsenal_refresh_hours": "3",
+    "arsenal_refresh_hour": "12",
 }
 _MISSING = object()
 CONFIG_OLD_DEFAULTS = {
@@ -3221,15 +3227,64 @@ class StalzonePlugin(Star):
         if changed:
             self._save_arsenal_cache()
 
+    def _arsenal_refresh_mode(self) -> str:
+        mode = str(
+            self._cfg("arsenal_refresh_mode", "interval") or "interval"
+        ).strip().lower()
+        return mode if mode in {"interval", "daily", "off"} else "interval"
+
+    def _arsenal_refresh_hours(self) -> int:
+        raw = str(self._cfg("arsenal_refresh_hours", "3") or "3").strip()
+        match = re.match(r"\d+", raw)
+        try:
+            value = int(match.group()) if match else 3
+        except (TypeError, ValueError):
+            value = 3
+        return max(1, min(24, value))
+
+    def _arsenal_refresh_hour(self) -> int:
+        raw = str(self._cfg("arsenal_refresh_hour", "12") or "12").strip()
+        try:
+            value = int(raw.split(":", 1)[0])
+        except (TypeError, ValueError):
+            value = 12
+        return max(0, min(23, value))
+
+    def _arsenal_refresh_label(self) -> str:
+        mode = self._arsenal_refresh_mode()
+        if mode == "off":
+            return "自动刷新已关闭"
+        if mode == "daily":
+            return f"每天 {self._arsenal_refresh_hour():02d}:00 更新"
+        return f"每 {self._arsenal_refresh_hours()} 小时更新"
+
     def _arsenal_cache_stale(self) -> bool:
+        mode = self._arsenal_refresh_mode()
+        if mode == "off":
+            return False
         if self._arsenal_cache_region != self._region():
             return True
         generated = parse_auction_time(self._arsenal_generated_at)
         if generated is None:
             return True
+        now = datetime.now(timezone.utc)
+        if mode == "daily":
+            now_cst = now.astimezone(CST)
+            target = now_cst.replace(
+                hour=self._arsenal_refresh_hour(),
+                minute=0,
+                second=0,
+                microsecond=0,
+            )
+            generated_cst = generated.astimezone(CST)
+            if now_cst < target:
+                return (
+                    now_cst - generated_cst
+                ).total_seconds() > 86400
+            return generated_cst < target
         return (
-            datetime.now(timezone.utc) - generated
-        ).total_seconds() > 3 * 3600
+            now - generated
+        ).total_seconds() > self._arsenal_refresh_hours() * 3600
 
     def _save_arsenal_cache(self) -> None:
         try:
@@ -3487,17 +3542,22 @@ class StalzonePlugin(Star):
             )
 
     async def _arsenal_loop(self) -> None:
+        last_attempt = 0.0
         while True:
             try:
                 self._load_arsenal_cache()
                 self._prune_arsenal_cache()
-                if self._arsenal_cache_stale():
+                if (
+                    self._arsenal_cache_stale()
+                    and time.monotonic() - last_attempt >= 300
+                ):
+                    last_attempt = time.monotonic()
                     await self._refresh_arsenal_snapshot()
             except asyncio.CancelledError:
                 raise
             except Exception:
                 logger.exception("STALZONE arsenal background refresh failed")
-            await asyncio.sleep(300)
+            await asyncio.sleep(60)
 
     def _start_arsenal_refresh(self) -> None:
         if not self._arsenal_static:
@@ -3606,11 +3666,12 @@ class StalzonePlugin(Star):
             if generated is not None
             else "更新中"
         )
+        refresh_label = self._arsenal_refresh_label()
         cache_note = (
-            f"价格快照：{generated_label} UTC+8｜后台空闲刷新（约 3 小时一次）"
+            f"价格快照：{generated_label} UTC+8｜后台空闲刷新（{refresh_label}）"
             "｜官方无报价时使用内置参考价"
             if generated is not None
-            else "初始参考价 + 手动价；官方 3 日价格正在后台空闲刷新，完成后整图切换"
+            else f"初始参考价 + 手动价；官方 3 日价格后台刷新（{refresh_label}），完成后整图切换"
         )
         return {
             "region": self._region().upper(),

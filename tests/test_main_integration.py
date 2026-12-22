@@ -1609,6 +1609,33 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(plugin._cfg_bool("auto_update", False))
         self.assertEqual(plugin._cfg("auto_update_time", ""), "04:30")
 
+    def test_arsenal_refresh_modes(self):
+        plugin = self.make_plugin()
+        plugin._arsenal_cache_region = plugin._region()
+        now = datetime.now(timezone.utc)
+        plugin._arsenal_generated_at = now.isoformat()
+        self.assertFalse(plugin._arsenal_cache_stale())
+        plugin._arsenal_generated_at = (
+            now - timedelta(hours=4)
+        ).isoformat()
+        self.assertTrue(plugin._arsenal_cache_stale())
+        plugin.config["arsenal_refresh_hours"] = "6"
+        self.assertFalse(plugin._arsenal_cache_stale())
+        plugin.config["arsenal_refresh_mode"] = "off"
+        self.assertFalse(plugin._arsenal_cache_stale())
+        self.assertIn("已关闭", plugin._arsenal_refresh_label())
+        plugin.config["arsenal_refresh_mode"] = "daily"
+        plugin.config["arsenal_refresh_hour"] = str(
+            datetime.now(main_module.CST).hour
+        )
+        plugin._arsenal_generated_at = (
+            now - timedelta(hours=2)
+        ).isoformat()
+        self.assertTrue(plugin._arsenal_cache_stale())
+        plugin._arsenal_generated_at = now.isoformat()
+        self.assertFalse(plugin._arsenal_cache_stale())
+        self.assertIn("每天", plugin._arsenal_refresh_label())
+
     def test_item_db_daily_sync_guards_today(self):
         plugin = self.make_plugin()
         plugin._item_db_sync_state = {

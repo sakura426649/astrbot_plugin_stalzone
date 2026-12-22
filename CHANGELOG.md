@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.25.0 - 2026-12-22
+
+### Added
+
+- Arsenal background refresh is now configurable from WebUI → Maintenance & updates:
+  - `arsenal_refresh_mode`: every N hours (`interval`, default), daily at a fixed hour (`daily`), or `off`.
+  - `arsenal_refresh_hours`: dropdown 1/2/3/4/6/8/12/24 hours (default 3).
+  - `arsenal_refresh_hour`: dropdown 00:00–23:00 UTC+8 (default 12:00).
+- When `off`, `/sz 军械库` does not trigger background price refreshes and keeps the existing snapshot/manual prices. The arsenal card footer shows the active refresh schedule.
+
 ## 1.24.1 - 2026-12-19
 
 ### Fixed
