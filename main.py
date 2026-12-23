@@ -344,7 +344,7 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-PLUGIN_VERSION = "1.26.1"
+PLUGIN_VERSION = "1.26.2"
 ARSENAL_CACHE_VERSION = 7
 PLUGIN_NAME = "astrbot_plugin_stalzone"
 PLUGIN_REPO = "sakura426649/astrbot_plugin_stalzone"
@@ -360,6 +360,24 @@ BLIZZARD_COOLDOWN_SECONDS = 120.0
 BLIZZARD_ALERT_TEXT = (
     "【暴风雪预警】 已触发暴风雪提醒：暴风雪可能临近或已经开始。"
     "（群成员手动触发，非官方自动检测，请以游戏内实际情况为准）"
+)
+BLIZZARD_CONFIRM_WORDS = frozenset(
+    {
+        "确认",
+        "触发",
+        "发送",
+        "提醒",
+        "预警",
+        "confirm",
+        "yes",
+        "y",
+        "send",
+        "trigger",
+    }
+)
+BLIZZARD_CONFIRM_PROMPT = (
+    "【暴风雪预警】这是手动提醒指令， 确认要向当前会话发送暴风雪提醒吗？"
+    "请发送：/sz 暴风雪确认 （拥有群主/管理员时会 @全体成员；同群 120 秒冷却）"
 )
 ITEM_DB_FULL_RATIO = 0.90
 ITEM_DB_ICON_COMPLETE_RATIO = 0.99
@@ -2860,7 +2878,10 @@ class StalzonePlugin(Star):
             return False
         return True
 
-    async def _handle_blizzard(self, event: Any) -> Any:
+    async def _handle_blizzard(self, event: Any, argument: str = "") -> Any:
+        action = str(argument or "").strip().lower()
+        if action not in BLIZZARD_CONFIRM_WORDS:
+            return event.plain_result(BLIZZARD_CONFIRM_PROMPT)
         scope = self._choice_scope(event)
         now = time.monotonic()
         last = self._blizzard_cooldowns.get(scope)
@@ -7553,8 +7574,10 @@ class StalzonePlugin(Star):
         if sub == "emission_subscribe":
             yield self._handle_emission_subscribe(event, arg)
             return
-        if sub == "blizzard":
-            yield await self._handle_blizzard(event)
+        if sub in {"blizzard", "blizzard_confirm"}:
+            yield await self._handle_blizzard(
+                event, "确认" if sub == "blizzard_confirm" else arg
+            )
             return
         privileged = self._event_is_admin(event)
         if sub in {"alias_add", "item_rename", "alias_remove"} and not self._event_is_name_admin(event):

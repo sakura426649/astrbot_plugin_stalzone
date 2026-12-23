@@ -3,6 +3,14 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.26.2 - 2026-12-24
+
+### Changed
+
+- `/sz 暴风雪` now requires confirmation to prevent accidental `@全体成员` from users who expect a blizzard status query. A bare `/sz 暴风雪` only returns:
+  `【暴风雪预警】这是手动提醒指令， 确认要向当前会话发送暴风雪提醒吗？请发送：/sz 暴风雪确认 （拥有群主/管理员时会 @全体成员；同群 120 秒冷却）`
+- Explicit trigger forms skip the prompt and send the alert directly: `/sz 暴风雪确认`, `/sz 暴风雪提醒`, `/sz 暴风雪 提醒`, `/sz 暴风雪 确认`, `/sz 暴风雪 发送` (plus `触发` / `confirm` / `trigger`). The 120-second cooldown starts only after an actual send.
+
 ## 1.26.1 - 2026-12-23
 
 ### Fixed

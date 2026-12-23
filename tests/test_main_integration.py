@@ -3978,8 +3978,8 @@ class AutoEmissionTests(unittest.IsolatedAsyncioTestCase):
                 }
 
         class BlizzardEvent:
-            def __init__(self, bot=None, group_id="456"):
-                self.message_str = "/sz 暴风雪"
+            def __init__(self, bot=None, group_id="456", text="/sz 暴风雪"):
+                self.message_str = text
                 self.unified_msg_origin = (
                     f"aiocqhttp:GroupMessage:{group_id}"
                     if group_id
@@ -4014,12 +4014,24 @@ class AutoEmissionTests(unittest.IsolatedAsyncioTestCase):
 
         plugin = self.make_plugin()
         bot = RoleBot("admin")
-        event = BlizzardEvent(bot=bot)
         with patch.object(main_module, "AstrAt", FakeAt), patch.object(
             main_module, "AstrPlain", FakePlain
         ):
+            preview = []
+            async for item in plugin.sz(BlizzardEvent(bot=bot)):
+                preview.append(item)
+            self.assertEqual(len(preview), 1)
+            self.assertEqual(preview[0][0], "plain")
+            self.assertEqual(preview[0][1], main_module.BLIZZARD_CONFIRM_PROMPT)
+            self.assertIn("/sz 暴风雪确认", preview[0][1])
+            self.assertIn("拥有群主/管理员时会 @全体成员", preview[0][1])
+            self.assertEqual(bot.calls, [])
+            self.assertEqual(plugin._blizzard_cooldowns, {})
+
             results = []
-            async for item in plugin.sz(event):
+            async for item in plugin.sz(
+                BlizzardEvent(bot=bot, text="/sz 暴风雪 确认")
+            ):
                 results.append(item)
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0][0], "chain")
@@ -4034,9 +4046,83 @@ class AutoEmissionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(bot.calls[0][1]["user_id"], 123)
         self.assertTrue(bot.calls[0][1]["no_cache"])
 
-        again = await plugin._handle_blizzard(BlizzardEvent(bot=bot))
+        again = await plugin._handle_blizzard(
+            BlizzardEvent(bot=bot, text="/sz 暴风雪 确认"), "确认"
+        )
         self.assertEqual(again[0], "plain")
         self.assertIn("秒后再试", again[1])
+
+    async def test_blizzard_direct_trigger_forms_skip_prompt(self):
+        class FakeAt:
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
+
+        class FakePlain:
+            def __init__(self, text):
+                self.text = text
+
+        class RoleBot:
+            async def call_action(self, action, **params):
+                return {
+                    "user_id": params["user_id"],
+                    "group_id": params["group_id"],
+                    "role": "admin",
+                }
+
+        class BlizzardEvent:
+            def __init__(self, text):
+                self.message_str = text
+                self.unified_msg_origin = "aiocqhttp:GroupMessage:456"
+                self.bot = RoleBot()
+
+            def get_group_id(self):
+                return "456"
+
+            def get_self_id(self):
+                return "123"
+
+            def get_sender_id(self):
+                return "999"
+
+            def get_sender_name(self):
+                return "Tester"
+
+            def is_private_chat(self):
+                return False
+
+            def get_platform_name(self):
+                return "aiocqhttp"
+
+            def plain_result(self, text):
+                return ("plain", text)
+
+            def chain_result(self, chain):
+                return ("chain", chain)
+
+        forms = [
+            "/sz 暴风雪确认",
+            "/sz 暴风雪提醒",
+            "/sz 暴风雪预警",
+            "/sz 暴风雪 提醒",
+            "/sz 暴风雪 确认",
+            "/sz 暴风雪 发送",
+        ]
+        with patch.object(main_module, "AstrAt", FakeAt), patch.object(
+            main_module, "AstrPlain", FakePlain
+        ):
+            for text in forms:
+                plugin = self.make_plugin()
+                results = []
+                async for item in plugin.sz(BlizzardEvent(text)):
+                    results.append(item)
+                self.assertEqual(len(results), 1, text)
+                self.assertEqual(results[0][0], "chain", text)
+                self.assertEqual(results[0][1][0].kwargs["qq"], "all", text)
+                self.assertEqual(
+                    results[0][1][1].text,
+                    main_module.BLIZZARD_ALERT_TEXT,
+                    text,
+                )
 
     async def test_blizzard_falls_back_without_at_all_permission(self):
         class RoleBot:
@@ -4054,8 +4140,8 @@ class AutoEmissionTests(unittest.IsolatedAsyncioTestCase):
                 }
 
         class BlizzardEvent:
-            def __init__(self, bot=None, group_id="456"):
-                self.message_str = "/sz 暴风雪"
+            def __init__(self, bot=None, group_id="456", text="/sz 暴风雪"):
+                self.message_str = text
                 self.unified_msg_origin = (
                     f"aiocqhttp:GroupMessage:{group_id}"
                     if group_id
@@ -4079,20 +4165,23 @@ class AutoEmissionTests(unittest.IsolatedAsyncioTestCase):
 
         plugin = self.make_plugin()
         result = await plugin._handle_blizzard(
-            BlizzardEvent(bot=RoleBot("member"))
+            BlizzardEvent(bot=RoleBot("member")), "确认"
         )
         self.assertEqual(result[0], "plain")
         self.assertEqual(result[1], main_module.BLIZZARD_ALERT_TEXT)
 
         plugin._blizzard_cooldowns.clear()
         result = await plugin._handle_blizzard(
-            BlizzardEvent(bot=RoleBot(error=RuntimeError("adapter offline")))
+            BlizzardEvent(bot=RoleBot(error=RuntimeError("adapter offline"))),
+            "确认",
         )
         self.assertEqual(result[0], "plain")
         self.assertEqual(result[1], main_module.BLIZZARD_ALERT_TEXT)
 
         plugin._blizzard_cooldowns.clear()
-        result = await plugin._handle_blizzard(BlizzardEvent(group_id=""))
+        result = await plugin._handle_blizzard(
+            BlizzardEvent(group_id=""), "确认"
+        )
         self.assertEqual(result[0], "plain")
         self.assertEqual(result[1], main_module.BLIZZARD_ALERT_TEXT)
 
