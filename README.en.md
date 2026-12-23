@@ -7,7 +7,7 @@
 Auction · Emissions · Players · Clans · Items · Candidates · Season Pass
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.25.1-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.26.0-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -30,6 +30,7 @@ Real-time data comes from the official API. Credentials stay in AstrBot configur
 | Auction | Active lots and sold history, quality groups, stackable lots summarized per quantity with the lowest buyout and any cheaper auction offer; long non-stackable lists keep the first and last 15 rows |
 | Emission | Time since the last emission, current status and region selection |
 | Auto emission alert | OneBot only; polls once a minute in the 2–4h window plus a slow three-minute probe outside it, sends one alert to every allow-listed group (deny-list wins), and also supports one-shot per-user storm subscriptions |
+| Blizzard alert | `/sz 暴风雪` / `blizzard` manually triggers a blizzard warning in the current group: the bot @-mentions everyone only when its own account is a group owner/admin, otherwise it sends plain text and explains why; 120-second per-group cooldown. The official API currently has only `/emission` (radiation storm) and no blizzard endpoint, so detection is manual. **Temporary feature; may change or be removed later** |
 | Platform support | Queries and image replies work on OneBot (`aiocqhttp`) and QQ Official Bot (`qq_official` / `qq_official_webhook`); automatic storm alerts are OneBot-only |
 | Player | Tactical dossier, faction emblem, clan, PvP estimate and full stats; the region badge is centered and no online inference is made |
 | Clan | Search by name, parenthesized tag, tag field or UUID; tags of any length, case-insensitive; clan list |
@@ -84,6 +85,7 @@ Source: the official winter season roadmap on Steam; Chinese names follow commun
 | `/sz 千里眼` / `/sz roadmap` | Season roadmap timeline with active/next markers | `/sz 千里眼` |
 | `/sz emission [region]` | Time since the last emission and current status |
 | `/sz 风暴订阅 [cancel/status]` | One-shot subscription to the next storm (group mention, private DM) |
+| `/sz 暴风雪` / `/sz blizzard` | Manual blizzard warning; @all only when the bot has group owner/admin permission, otherwise plain text; 120s per-group cooldown |
 | `/sz player <name/UUID> [region]` | Public profile, clan, PvP estimate and optional Lunar data |
 | `/sz item <name/ID> [quality] [category]` | Item stats, description, category and icon, including the name-index aliases |
 | `/sz 图标 / 图像 / icon / 图例 <name/ID> [quality] [category]` | Same lookup and filters as the item command, but returns only the item icon image |
@@ -208,6 +210,12 @@ The plugin registers seven LLM tools: `stalzone_auction`, `stalzone_auction_hist
 ### One-shot storm subscriptions
 
 Any group member or private-chat user can send `/sz 风暴订阅` to subscribe to the next emission. On success the bot @-mentions the user in the group, or replies directly in private chat. When the storm starts, the plugin first sends the allow-list group image, then notifies subscribers in the session where they subscribed; multiple subscribers in the same group are combined into one message with all mentions, while private subscribers get a direct message. The notice includes the official start time and says the next storm requires a new subscription. Subscriptions are one-shot and are removed after a successful notice. Subscribing while a storm is already active waits for the next one. `/sz 风暴订阅 状态` shows the current subscription and `/sz 风暴订阅 取消` removes it. Records live in `emission_auto_state.json` and survive reloads/restarts; failed sends are retried while the storm is active. OneBot-compatible platforms only; official QQ bots cannot receive proactive mentions.
+
+### Manual blizzard alert
+
+The official STALZONE API currently exposes only `GET /{region}/emission` (radiation storm status) and has no blizzard/snowstorm endpoint, so `/sz 暴风雪` is a manual member-triggered warning rather than an automatic detector. The bot checks its own group role through OneBot `get_group_member_info`: only a bot account that is the group owner or an admin sends a real `@all`; ordinary member roles, failed role lookups, private chats and other platforms fall back to plain text explaining why no mention was included. A 120-second per-session cooldown prevents repeated alerts. The message states that it was manually triggered, not officially detected, and advises preparing cold-weather supplies, watching in-game broadcasts/maps, and seeking shelter when frost or low visibility hits.
+
+**Temporary feature:** this is an interim feature because the official API has no blizzard endpoint; the command name, wording, cooldown and permission behavior may be adjusted, replaced or removed in a future release.
 
 ## Auction history paging
 

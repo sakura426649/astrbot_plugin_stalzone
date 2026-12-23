@@ -344,7 +344,7 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-PLUGIN_VERSION = "1.25.1"
+PLUGIN_VERSION = "1.26.0"
 ARSENAL_CACHE_VERSION = 7
 PLUGIN_NAME = "astrbot_plugin_stalzone"
 PLUGIN_REPO = "sakura426649/astrbot_plugin_stalzone"
@@ -356,6 +356,14 @@ ICONLESS_COMMON_IDS = frozenset({"1rk6g", "5lrg1", "96jyz", "3gp95"})
 UPDATE_BACKUP_KEEP = 2
 ITEM_DB_BACKUP_KEEP = 2
 EMISSION_SEND_INTERVAL = 0.3
+BLIZZARD_COOLDOWN_SECONDS = 120.0
+BLIZZARD_ALERT_TEXT = (
+    "【暴风雪预警】\n"
+    "已触发暴风雪提醒：暴风雪可能临近或已经开始。\n"
+    "请留意游戏内广播与地图预报，提前准备防寒物资；"
+    "野外或北部区域注意霜冻与能见度下降，必要时尽快寻找掩体。\n"
+    "（群成员手动触发，非官方自动检测，请以游戏内实际情况为准）"
+)
 ITEM_DB_FULL_RATIO = 0.90
 ITEM_DB_ICON_COMPLETE_RATIO = 0.99
 ITEM_DB_ICON_COMPLETE_GAPS = 24
@@ -1082,6 +1090,7 @@ class StalzonePlugin(Star):
         self._background_api_lock = asyncio.Lock()
         self._api_health = ApiHealth()
         self._last_command_at: dict[str, float] = {}
+        self._blizzard_cooldowns: dict[str, float] = {}
         self._started_at = time.monotonic()
         data_dir = self._cache_dir()
         self._migrate_auto_update_disabled(data_dir)
@@ -2766,6 +2775,138 @@ class StalzonePlugin(Star):
             self._auto_state["subscribers"] = subscribers
             self._save_auto_state()
         return sent
+
+    @staticmethod
+    def _event_group_id(event: Any) -> str:
+        getter = getattr(event, "get_group_id", None)
+        if callable(getter):
+            try:
+                value = getter()
+            except Exception:
+                value = None
+            if value not in (None, ""):
+                return str(value).strip()
+        value = getattr(event, "group_id", None)
+        if value not in (None, ""):
+            text = str(value).strip()
+            if text.isdigit():
+                return text
+        target = str(getattr(event, "unified_msg_origin", "") or "").strip()
+        match = GROUP_TARGET_RE.search(target)
+        if match:
+            return StalzonePlugin._group_key(match.group(1))
+        return ""
+
+    @staticmethod
+    def _event_self_id(event: Any) -> str:
+        getter = getattr(event, "get_self_id", None)
+        if callable(getter):
+            try:
+                value = getter()
+            except Exception:
+                value = None
+            if value not in (None, ""):
+                return str(value).strip()
+        message_obj = getattr(event, "message_obj", None)
+        value = getattr(message_obj, "self_id", None)
+        return str(value).strip() if value not in (None, "") else ""
+
+    async def _bot_can_mention_all(self, event: Any) -> bool:
+        """Return True only when the bot account is a group owner/admin."""
+        target = str(getattr(event, "unified_msg_origin", "") or "").strip()
+        platform = self._platform_from_target(target)
+        if not platform:
+            getter = getattr(event, "get_platform_name", None)
+            if callable(getter):
+                try:
+                    platform = str(getter() or "").strip()
+                except Exception:
+                    platform = ""
+        if not self._is_auto_supported_platform(platform):
+            return False
+        group_id = self._event_group_id(event)
+        self_id = self._event_self_id(event)
+        if not (group_id.isdigit() and self_id.isdigit()):
+            return False
+        bot = getattr(event, "bot", None)
+        call_action = getattr(bot, "call_action", None)
+        if not callable(call_action):
+            return False
+        params: dict[str, Any] = {
+            "group_id": int(group_id),
+            "user_id": int(self_id),
+            "no_cache": True,
+        }
+        message_obj = getattr(event, "message_obj", None)
+        routing_self = getattr(message_obj, "self_id", None)
+        if routing_self not in (None, ""):
+            params["self_id"] = routing_self
+        try:
+            info = await asyncio.wait_for(
+                call_action("get_group_member_info", **params),
+                timeout=3.0,
+            )
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logger.debug("STALZONE blizzard role check failed: %s", exc)
+            return False
+        if not isinstance(info, dict):
+            return False
+        role = str(
+            info.get("role") or info.get("member_role") or ""
+        ).strip().lower()
+        if role not in {"owner", "admin"}:
+            return False
+        returned_id = info.get("user_id")
+        if returned_id not in (None, "") and str(returned_id) != self_id:
+            return False
+        return True
+
+    async def _handle_blizzard(self, event: Any) -> Any:
+        scope = self._choice_scope(event)
+        now = time.monotonic()
+        last = self._blizzard_cooldowns.get(scope)
+        if last is not None and now - last < BLIZZARD_COOLDOWN_SECONDS:
+            remaining = max(
+                1, int(BLIZZARD_COOLDOWN_SECONDS - (now - last)) + 1
+            )
+            return event.plain_result(
+                f"暴风雪提醒刚刚已发送，请 {remaining} 秒后再试。"
+            )
+        if len(self._blizzard_cooldowns) > 500:
+            cutoff = now - BLIZZARD_COOLDOWN_SECONDS
+            for old_scope, stamped in list(self._blizzard_cooldowns.items()):
+                if stamped < cutoff:
+                    self._blizzard_cooldowns.pop(old_scope, None)
+            if len(self._blizzard_cooldowns) > 500:
+                self._blizzard_cooldowns.pop(
+                    next(iter(self._blizzard_cooldowns)), None
+                )
+        group_id = self._event_group_id(event)
+        can_at_all = (
+            await self._bot_can_mention_all(event) if group_id else False
+        )
+        self._blizzard_cooldowns[scope] = now
+        if (
+            can_at_all
+            and group_id
+            and AstrAt is not None
+            and AstrPlain is not None
+            and callable(getattr(event, "chain_result", None))
+        ):
+            return event.chain_result(
+                [AstrAt(qq="all"), AstrPlain(BLIZZARD_ALERT_TEXT)]
+            )
+        if not group_id:
+            return event.plain_result(
+                BLIZZARD_ALERT_TEXT + chr(10) + "（当前为私聊，无法 @全体成员）"
+            )
+        return event.plain_result(
+            BLIZZARD_ALERT_TEXT
+            + chr(10)
+            + "（未检测到机器人有 @全体成员 权限，本次仅发送普通提醒）"
+        )
 
     def _handle_emission_subscribe(self, event: Any, argument: str = "") -> Any:
         action = str(argument or "").strip().lower()
@@ -7422,6 +7563,9 @@ class StalzonePlugin(Star):
             return
         if sub == "emission_subscribe":
             yield self._handle_emission_subscribe(event, arg)
+            return
+        if sub == "blizzard":
+            yield await self._handle_blizzard(event)
             return
         privileged = self._event_is_admin(event)
         if sub in {"alias_add", "item_rename", "alias_remove"} and not self._event_is_name_admin(event):

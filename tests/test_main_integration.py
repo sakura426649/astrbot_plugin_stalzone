@@ -3952,6 +3952,147 @@ class AutoEmissionTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("已取消风暴订阅", cancelled[1])
         self.assertEqual(plugin._emission_subscribers(), {})
 
+    async def test_blizzard_mentions_all_when_bot_is_admin(self):
+        class FakeAt:
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
+
+        class FakePlain:
+            def __init__(self, text):
+                self.text = text
+
+        class RoleBot:
+            def __init__(self, role="admin", error=None):
+                self.role = role
+                self.error = error
+                self.calls = []
+
+            async def call_action(self, action, **params):
+                self.calls.append((action, params))
+                if self.error is not None:
+                    raise self.error
+                return {
+                    "user_id": params["user_id"],
+                    "group_id": params["group_id"],
+                    "role": self.role,
+                }
+
+        class BlizzardEvent:
+            def __init__(self, bot=None, group_id="456"):
+                self.message_str = "/sz 暴风雪"
+                self.unified_msg_origin = (
+                    f"aiocqhttp:GroupMessage:{group_id}"
+                    if group_id
+                    else "aiocqhttp:FriendMessage:456"
+                )
+                self.bot = bot
+                self._group_id = group_id
+
+            def get_group_id(self):
+                return self._group_id
+
+            def get_self_id(self):
+                return "123"
+
+            def get_sender_id(self):
+                return "999"
+
+            def get_sender_name(self):
+                return "Tester"
+
+            def is_private_chat(self):
+                return not self._group_id
+
+            def get_platform_name(self):
+                return "aiocqhttp"
+
+            def plain_result(self, text):
+                return ("plain", text)
+
+            def chain_result(self, chain):
+                return ("chain", chain)
+
+        plugin = self.make_plugin()
+        bot = RoleBot("admin")
+        event = BlizzardEvent(bot=bot)
+        with patch.object(main_module, "AstrAt", FakeAt), patch.object(
+            main_module, "AstrPlain", FakePlain
+        ):
+            results = []
+            async for item in plugin.sz(event):
+                results.append(item)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0][0], "chain")
+        self.assertEqual(results[0][1][0].kwargs["qq"], "all")
+        self.assertIn("暴风雪可能临近或已经开始", results[0][1][1].text)
+        self.assertEqual(bot.calls[0][0], "get_group_member_info")
+        self.assertEqual(bot.calls[0][1]["group_id"], 456)
+        self.assertEqual(bot.calls[0][1]["user_id"], 123)
+        self.assertTrue(bot.calls[0][1]["no_cache"])
+
+        again = await plugin._handle_blizzard(BlizzardEvent(bot=bot))
+        self.assertEqual(again[0], "plain")
+        self.assertIn("秒后再试", again[1])
+
+    async def test_blizzard_falls_back_without_at_all_permission(self):
+        class RoleBot:
+            def __init__(self, role="member", error=None):
+                self.role = role
+                self.error = error
+
+            async def call_action(self, action, **params):
+                if self.error is not None:
+                    raise self.error
+                return {
+                    "user_id": params["user_id"],
+                    "group_id": params["group_id"],
+                    "role": self.role,
+                }
+
+        class BlizzardEvent:
+            def __init__(self, bot=None, group_id="456"):
+                self.message_str = "/sz 暴风雪"
+                self.unified_msg_origin = (
+                    f"aiocqhttp:GroupMessage:{group_id}"
+                    if group_id
+                    else "aiocqhttp:FriendMessage:456"
+                )
+                self.bot = bot
+                self._group_id = group_id
+                self.session_id = group_id or "456"
+
+            def get_group_id(self):
+                return self._group_id
+
+            def get_self_id(self):
+                return "123"
+
+            def is_private_chat(self):
+                return not self._group_id
+
+            def plain_result(self, text):
+                return ("plain", text)
+
+        plugin = self.make_plugin()
+        result = await plugin._handle_blizzard(
+            BlizzardEvent(bot=RoleBot("member"))
+        )
+        self.assertEqual(result[0], "plain")
+        self.assertIn("暴风雪可能临近或已经开始", result[1])
+        self.assertIn("未检测到机器人有 @全体成员 权限", result[1])
+
+        plugin._blizzard_cooldowns.clear()
+        result = await plugin._handle_blizzard(
+            BlizzardEvent(bot=RoleBot(error=RuntimeError("adapter offline")))
+        )
+        self.assertEqual(result[0], "plain")
+        self.assertIn("未检测到机器人有 @全体成员 权限", result[1])
+
+        plugin._blizzard_cooldowns.clear()
+        result = await plugin._handle_blizzard(BlizzardEvent(group_id=""))
+        self.assertEqual(result[0], "plain")
+        self.assertIn("当前为私聊", result[1])
+
     async def test_private_subscription_has_no_mention(self):
         class SubscribeEvent(FakeEvent):
             def __init__(self, text):

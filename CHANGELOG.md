@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.26.0 - 2026-12-23
+
+### Added
+
+- New `/sz 暴风雪` command (aliases: `暴风雪预警`, `暴风雪提醒`, `blizzard`, `snowstorm`) for a manual blizzard warning in the current session:
+  - Sends a prepared alert saying the blizzard may be approaching or has already started, with frost/visibility/shelter advice and a note that it is manually triggered rather than officially detected.
+  - On OneBot groups the plugin checks the bot account's own role with `get_group_member_info`; only when the bot is a group owner or admin does it send a real `@全体成员`. Ordinary member roles, failed role lookups, private chats and other platforms fall back to plain text and explain why no mention was sent.
+  - A 120-second per-session cooldown prevents repeated `@all` spam.
+- Checked the official STALZONE OpenAPI (`/openapi`): it currently exposes only `GET /{region}/emission` (currentStart/previousStart/previousEnd) and has no blizzard/snowstorm endpoint, so this command is intentionally manual and does not call the API. **This is a temporary feature; it may be changed or removed in a future release.**
+
 ## 1.25.1 - 2026-12-23
 
 ### Changed
