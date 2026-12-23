@@ -7,7 +7,7 @@ import tempfile
 import types
 import unittest
 from datetime import date, datetime, timedelta, timezone
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from pathlib import Path
 
 import httpx
@@ -172,6 +172,59 @@ class APIClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(snapshot["total"], 3)
         self.assertEqual(snapshot["failures"], 3)
         self.assertGreater(snapshot["circuit_seconds"], 0)
+
+    async def test_health_circuits_are_per_endpoint_and_back_off(self):
+        with patch("api_client.time.monotonic", return_value=100.0):
+            health = ApiHealth()
+            for _ in range(3):
+                health.record_failure(
+                    "/eu/emission", 503, 10, "down", trip=True
+                )
+            self.assertAlmostEqual(
+                health.circuits["eu/emission"]["open_until"], 130.0
+            )
+            with self.assertRaises(ServerError):
+                health.before_request("/eu/emission")
+            # A different endpoint is not blocked by the emission circuit.
+            health.before_request("/regions")
+        with patch("api_client.time.monotonic", return_value=131.0):
+            for _ in range(3):
+                health.record_failure(
+                    "/eu/emission", 503, 10, "down", trip=True
+                )
+            self.assertAlmostEqual(
+                health.circuits["eu/emission"]["open_until"], 191.0
+            )
+        with patch("api_client.time.monotonic", return_value=192.0):
+            health.record_success("/eu/emission", 200, 20)
+            self.assertNotIn("eu/emission", health.circuits)
+            self.assertEqual(health.snapshot()["circuit_seconds"], 0)
+
+    async def test_connect_timeout_and_retry_after_cap(self):
+        api = StalzoneAPIClient(
+            "id",
+            "secret",
+            retry_base_delay=0.5,
+            max_retries=0,
+        )
+        try:
+            self.assertEqual(api._client.timeout.connect, 3.5)
+            self.assertEqual(api._client.timeout.read, 10.0)
+            response = httpx.Response(
+                429, headers={"Retry-After": "120"}
+            )
+            delays: list[float] = []
+
+            async def fake_sleep(delay: float) -> None:
+                delays.append(delay)
+
+            with patch("api_client.asyncio.sleep", fake_sleep):
+                await api._retry_delay(0, response)
+            self.assertEqual(len(delays), 1)
+            self.assertGreaterEqual(delays[0], 30.0)
+            self.assertLessEqual(delays[0], 30.2)
+        finally:
+            await api.aclose()
 
     async def test_success_and_auth_headers(self):
         seen: list[httpx.Request] = []

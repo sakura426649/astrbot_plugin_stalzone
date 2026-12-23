@@ -18,7 +18,7 @@ import asyncio
 import random
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import quote
 
@@ -46,6 +46,7 @@ class ApiHealth:
     failures: int = 0
     consecutive_failures: int = 0
     circuit_open_until: float = 0.0
+    circuits: dict[str, dict[str, float | int]] = field(default_factory=dict)
     last_path: str = ""
     last_status: int | None = None
     last_latency_ms: int | None = None
@@ -55,8 +56,36 @@ class ApiHealth:
     latency_total_ms: float = 0.0
     latency_samples: int = 0
 
+    @classmethod
+    def _circuit_key(cls, path: str) -> str:
+        raw = str(path or "").split("?", 1)[0].strip("/")
+        parts = [part for part in raw.split("/") if part]
+        if not parts:
+            return "root"
+        if parts[0] in VALID_REGIONS and len(parts) >= 2:
+            region = parts[0]
+            if parts[1] == "auction" and len(parts) >= 4:
+                return f"{region}/auction/*/{parts[3]}"
+            return f"{region}/{parts[1]}"
+        return "/".join(parts[:2])
+
+    def _remaining_seconds(self) -> float:
+        now = time.monotonic()
+        remaining = max(0.0, self.circuit_open_until - now)
+        for state in self.circuits.values():
+            remaining = max(
+                remaining,
+                max(0.0, float(state.get("open_until", 0.0)) - now),
+            )
+        return remaining
+
     def before_request(self, path: str) -> None:
-        remaining = self.circuit_open_until - time.monotonic()
+        state = self.circuits.get(self._circuit_key(path))
+        remaining = (
+            max(0.0, float(state.get("open_until", 0.0)) - time.monotonic())
+            if state
+            else 0.0
+        )
         if remaining > 0:
             raise ServerError(
                 f"Circuit open for {path}; retry in {remaining:.0f}s"
@@ -65,8 +94,19 @@ class ApiHealth:
     def record_success(self, path: str, status: int, latency_ms: int) -> None:
         self.total_requests += 1
         self.successes += 1
+        key = self._circuit_key(path)
+        self.circuits.pop(key, None)
         self.consecutive_failures = 0
-        self.circuit_open_until = 0.0
+        self.circuit_open_until = max(
+            0.0,
+            max(
+                (
+                    float(state.get("open_until", 0.0))
+                    for state in self.circuits.values()
+                ),
+                default=0.0,
+            ),
+        )
         self.last_path = path
         self.last_status = status
         self.last_latency_ms = latency_ms
@@ -95,13 +135,26 @@ class ApiHealth:
         self.latency_samples += 1
         if not trip:
             return
-        self.consecutive_failures += 1
-        if self.consecutive_failures >= 3:
-            self.circuit_open_until = time.monotonic() + 30.0
+        key = self._circuit_key(path)
+        state = self.circuits.setdefault(
+            key, {"failures": 0, "open_until": 0.0, "backoff": 0}
+        )
+        state["failures"] = int(state.get("failures", 0)) + 1
+        if state["failures"] >= 3:
+            backoff = min(int(state.get("backoff", 0)), 4)
+            seconds = min(300.0, 30.0 * (2**backoff))
+            state["open_until"] = time.monotonic() + seconds
+            state["failures"] = 0
+            state["backoff"] = min(backoff + 1, 4)
+            self.circuit_open_until = max(
+                float(state["open_until"]), self.circuit_open_until
+            )
             self.consecutive_failures = 0
+        else:
+            self.consecutive_failures += 1
 
     def snapshot(self) -> dict[str, Any]:
-        remaining = max(0.0, self.circuit_open_until - time.monotonic())
+        remaining = self._remaining_seconds()
         average = (
             self.latency_total_ms / self.latency_samples
             if self.latency_samples
@@ -222,7 +275,7 @@ class StalzoneAPIClient:
         self._owns_client = client is None
         self._client = client or httpx.AsyncClient(
             base_url=self.base_url,
-            timeout=httpx.Timeout(timeout),
+            timeout=httpx.Timeout(timeout, connect=min(3.5, timeout)),
             follow_redirects=True,
         )
 
@@ -258,7 +311,7 @@ class StalzoneAPIClient:
         if response is not None:
             retry_after = response.headers.get("Retry-After", "").strip()
             try:
-                delay = max(delay, min(float(retry_after), 2.0))
+                delay = max(delay, min(float(retry_after), 30.0))
             except ValueError:
                 pass
         if self.retry_base_delay > 0:

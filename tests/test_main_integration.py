@@ -9,6 +9,7 @@ import logging
 import re
 import sys
 import tempfile
+import time
 import types
 import unittest
 import zipfile
@@ -1903,7 +1904,7 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
             ["https://example.com/a.zip"],
         )
 
-    def test_prune_update_backups_keeps_latest_three(self):
+    def test_prune_update_backups_keeps_latest_two(self):
         data_dir = Path(tempfile.mkdtemp())
         root = data_dir / "update_backups"
         root.mkdir()
@@ -1914,8 +1915,81 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
         StalzonePlugin._prune_update_backups(data_dir)
         self.assertEqual(
             sorted(path.name for path in root.iterdir()),
-            ["1.0.2", "1.0.3", "1.0.4"],
+            ["1.0.3", "1.0.4"],
         )
+
+    def test_prune_temp_archives_removes_only_stale_zips(self):
+        data_dir = Path(tempfile.mkdtemp())
+        item_db = data_dir / "item_db"
+        updates = data_dir / "updates"
+        item_db.mkdir()
+        updates.mkdir()
+        stale = item_db / "official-old.zip"
+        fresh = item_db / "official-new.zip"
+        update_stale = updates / "update-old.zip"
+        for path in (stale, fresh, update_stale):
+            path.write_bytes(b"zip")
+        old = time.time() - 7200
+        for path in (stale, update_stale):
+            os.utime(path, (old, old))
+        StalzonePlugin._prune_temp_archives(data_dir)
+        self.assertFalse(stale.exists())
+        self.assertFalse(update_stale.exists())
+        self.assertTrue(fresh.exists())
+
+    async def test_background_slot_skips_when_busy(self):
+        plugin = self.make_plugin()
+        async with plugin._background_api_lock:
+            async with plugin._background_slot(timeout=0.05) as acquired:
+                self.assertFalse(acquired)
+        async with plugin._background_slot(timeout=0.5) as acquired:
+            self.assertTrue(acquired)
+        self.assertFalse(plugin._background_api_lock.locked())
+        with self.assertRaises(TimeoutError):
+            async with plugin._background_slot(timeout=0.5) as acquired:
+                self.assertTrue(acquired)
+                raise TimeoutError("body timeout")
+        self.assertFalse(plugin._background_api_lock.locked())
+
+    async def test_background_gate_skips_when_busy(self):
+        plugin = self.make_plugin()
+        gate = plugin._api_gate()
+        for _ in range(6):
+            await gate.acquire()
+        try:
+            async with plugin._background_gate(timeout=0.05) as acquired:
+                self.assertFalse(acquired)
+        finally:
+            for _ in range(6):
+                gate.release()
+        async with plugin._background_gate(timeout=0.5) as acquired:
+            self.assertTrue(acquired)
+        self.assertFalse(gate.locked())
+
+    def test_cache_keeps_same_object(self):
+        plugin = self.make_plugin()
+        value = {"lots": [1, 2, 3]}
+        plugin._cache_set("test-key", value, 10.0)
+        self.assertIs(plugin._cache_get("test-key"), value)
+
+    def test_auto_state_save_skips_unchanged_writes(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        plugin = self.make_plugin()
+        plugin._auto_state_path = Path(temp.name) / "emission_auto_state.json"
+        plugin._auto_state = {"active": True}
+        plugin._save_auto_state()
+        plugin._auto_state_path.write_text("sentinel", encoding="utf-8")
+        plugin._save_auto_state()
+        self.assertEqual(
+            plugin._auto_state_path.read_text(encoding="utf-8"), "sentinel"
+        )
+        plugin._auto_state["active"] = False
+        plugin._save_auto_state()
+        saved = json.loads(
+            plugin._auto_state_path.read_text(encoding="utf-8")
+        )
+        self.assertFalse(saved["active"])
 
     def test_apply_update_zip_installs_and_rolls_back(self):
         import zipfile

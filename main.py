@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import copy
 import json
+from contextlib import asynccontextmanager
 import hashlib
 import mimetypes
 import os
 import platform
+import random
 import re
 import shutil
 import sys
@@ -343,7 +344,7 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-PLUGIN_VERSION = "1.25.0"
+PLUGIN_VERSION = "1.25.1"
 ARSENAL_CACHE_VERSION = 7
 PLUGIN_NAME = "astrbot_plugin_stalzone"
 PLUGIN_REPO = "sakura426649/astrbot_plugin_stalzone"
@@ -352,8 +353,9 @@ UPDATE_LIGHT_ASSET_NAME = "astrbot_plugin_stalzone.zip"
 # These catalog entries have no icon in the official full package either;
 # counting them as "missing" would force a full download on every update.
 ICONLESS_COMMON_IDS = frozenset({"1rk6g", "5lrg1", "96jyz", "3gp95"})
-UPDATE_BACKUP_KEEP = 3
-ITEM_DB_BACKUP_KEEP = 3
+UPDATE_BACKUP_KEEP = 2
+ITEM_DB_BACKUP_KEEP = 2
+EMISSION_SEND_INTERVAL = 0.3
 ITEM_DB_FULL_RATIO = 0.90
 ITEM_DB_ICON_COMPLETE_RATIO = 0.99
 ITEM_DB_ICON_COMPLETE_GAPS = 24
@@ -1052,6 +1054,10 @@ USAGE_META = {
 }
 
 
+class BackgroundBusy(Exception):
+    """Raised when a background task should skip a busy API slot."""
+
+
 class StalzonePlugin(Star):
     """STALZONE auction / emission / profile / clan / item query plugin."""
 
@@ -1091,6 +1097,7 @@ class StalzonePlugin(Star):
         self.balance_history = BalanceHistory()
         self._auto_state_path = data_dir / "emission_auto_state.json"
         self._auto_state = self._load_auto_state()
+        self._auto_state_saved_json: str | None = None
         self._auto_task: asyncio.Task | None = None
         self._item_db_sync_path = data_dir / "item_db_sync_state.json"
         self._item_db_sync_state = self._load_item_db_sync_state()
@@ -2064,7 +2071,7 @@ class StalzonePlugin(Star):
             previous = self._http_client
             self._http_client = httpx.AsyncClient(
                 base_url=base,
-                timeout=httpx.Timeout(10.0),
+                timeout=httpx.Timeout(10.0, connect=3.5),
                 follow_redirects=True,
             )
             self._http_base = base
@@ -2094,6 +2101,34 @@ class StalzonePlugin(Star):
             self._api_semaphore = asyncio.Semaphore(6)
         return self._api_semaphore
 
+    @staticmethod
+    def _jitter(max_seconds: float = 5.0) -> float:
+        """Small random delay so multiple bots do not wake up together."""
+        return random.uniform(0.0, max(0.0, max_seconds))
+
+    @asynccontextmanager
+    async def _timed_lock(self, lock: Any, timeout: float):
+        """Acquire a lock with a deadline; yield whether it was acquired."""
+        acquired = False
+        try:
+            await asyncio.wait_for(lock.acquire(), timeout)
+            acquired = True
+        except asyncio.TimeoutError:
+            pass
+        try:
+            yield acquired
+        finally:
+            if acquired:
+                lock.release()
+
+    def _background_slot(self, timeout: float = 2.0):
+        """Try to take the background API lock; skip instead of queueing."""
+        return self._timed_lock(self._background_api_lock, timeout)
+
+    def _background_gate(self, timeout: float = 5.0):
+        """Bounded wait for an API permit so background tasks cannot hang."""
+        return self._timed_lock(self._api_gate(), timeout)
+
     # ---------------------------------------------------- automatic emission
     def _load_auto_state(self) -> dict[str, Any]:
         try:
@@ -2104,13 +2139,14 @@ class StalzonePlugin(Star):
 
     def _save_auto_state(self) -> None:
         try:
+            text = json.dumps(self._auto_state, ensure_ascii=False, indent=2)
+            if text == self._auto_state_saved_json:
+                return
             self._auto_state_path.parent.mkdir(parents=True, exist_ok=True)
             temp = self._auto_state_path.with_suffix(".tmp")
-            temp.write_text(
-                json.dumps(self._auto_state, ensure_ascii=False, indent=2),
-                encoding="utf-8",
-            )
+            temp.write_text(text, encoding="utf-8")
             temp.replace(self._auto_state_path)
+            self._auto_state_saved_json = text
         except OSError:
             logger.warning("STALZONE automatic emission state could not be saved")
 
@@ -2706,7 +2742,9 @@ class StalzonePlugin(Star):
                 )
                 continue
             batches.setdefault(target, []).append((key, entry))
-        for target, items in batches.items():
+        for index, (target, items) in enumerate(batches.items()):
+            if index:
+                await asyncio.sleep(EMISSION_SEND_INTERVAL)
             try:
                 chain = self._subscriber_chain(
                     [entry for _key, entry in items], text
@@ -2718,11 +2756,11 @@ class StalzonePlugin(Star):
                     subscribers.pop(key, None)
                 changed = True
                 sent += len(items)
-            except Exception:
+            except Exception as exc:
                 logger.warning(
-                    "STALZONE subscription notification failed for %s",
+                    "STALZONE subscription notification failed for %s: %s",
                     target,
-                    exc_info=True,
+                    exc,
                 )
         if changed:
             self._auto_state["subscribers"] = subscribers
@@ -2874,7 +2912,9 @@ class StalzonePlugin(Star):
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                logger.exception("STALZONE automatic emission check failed")
+                logger.warning(
+                    "STALZONE automatic emission check failed: %s", exc
+                )
                 self._auto_state["last_error"] = (
                     f"{type(exc).__name__}: {exc}"
                 )[:240]
@@ -2886,7 +2926,7 @@ class StalzonePlugin(Star):
                 ).isoformat()
                 self._save_auto_state()
             try:
-                await asyncio.sleep(60)
+                await asyncio.sleep(60 + self._jitter())
             except asyncio.CancelledError:
                 raise
 
@@ -2913,9 +2953,19 @@ class StalzonePlugin(Star):
                 ):
                     return False
                 state["last_probe_at"] = now.isoformat()
-        async with self._background_api_lock:
+        async with self._background_slot() as acquired:
+            if not acquired:
+                logger.debug(
+                    "STALZONE emission tick skipped: background API busy"
+                )
+                return False
             await self._wait_foreground_idle()
-            async with self._api_gate():
+            async with self._background_gate() as gate_acquired:
+                if not gate_acquired:
+                    logger.debug(
+                        "STALZONE emission tick skipped: API gate busy"
+                    )
+                    return False
                 async with self._make_client() as client:
                     payload = await client.get_emission()
                     region = client.region
@@ -3015,8 +3065,10 @@ class StalzonePlugin(Star):
             return [], targets
         try:
             view = build_emission_alert_view(payload, region)
-        except Exception:
-            logger.exception("STALZONE automatic emission alert view failed")
+        except Exception as exc:
+            logger.warning(
+                "STALZONE automatic emission alert view failed: %s", exc
+            )
             return [], targets
         text = str(view.get("text", "风暴已开始"))
         image_path: Path | None = None
@@ -3028,12 +3080,16 @@ class StalzonePlugin(Star):
                     view,
                     font_path=str(self._cfg("font_path", "") or "") or None,
                 )
-            except Exception:
-                logger.exception("STALZONE automatic emission alert render failed")
+            except Exception as exc:
+                logger.warning(
+                    "STALZONE automatic emission alert render failed: %s", exc
+                )
         try:
             sent: list[str] = []
             failed: list[str] = []
-            for target in targets:
+            for index, target in enumerate(targets):
+                if index:
+                    await asyncio.sleep(EMISSION_SEND_INTERVAL)
                 try:
                     if image_path is not None:
                         try:
@@ -3051,16 +3107,16 @@ class StalzonePlugin(Star):
                     if exc.__class__.__name__ == "ApiNotAvailable":
                         logger.warning(
                             "STALZONE automatic emission alert could not reach %s: "
-                            "OneBot API unavailable; check the adapter/account connection",
+                            "%s; check the adapter/account connection",
                             target,
-                            exc_info=True,
+                            exc,
                         )
                     else:
                         logger.warning(
-                            "STALZONE automatic emission alert failed for %s; "
+                            "STALZONE automatic emission alert failed for %s: %s; "
                             "check the group number and whether the bot is in that group",
                             target,
-                            exc_info=True,
+                            exc,
                         )
             return sent, failed
         finally:
@@ -3077,8 +3133,9 @@ class StalzonePlugin(Star):
         self._apply_card_background()
         try:
             await asyncio.to_thread(self._prune_update_backups, self._cache_dir())
-        except Exception:
-            logger.exception("STALZONE update-backup cleanup failed")
+            await asyncio.to_thread(self._prune_temp_archives, self._cache_dir())
+        except Exception as exc:
+            logger.warning("STALZONE update-backup cleanup failed: %s", exc)
         self._start_emission_auto()
         self._start_auto_update()
         self._start_arsenal_refresh()
@@ -3420,9 +3477,13 @@ class StalzonePlugin(Star):
     async def _arsenal_fetch_history(self, client: Any, item_id: str) -> dict[str, Any]:
         # Keep at most one background refresh request in flight and yield to
         # foreground commands before consuming an API permit.
-        async with self._background_api_lock:
+        async with self._background_slot() as acquired:
+            if not acquired:
+                raise BackgroundBusy("background API busy")
             await self._wait_foreground_idle()
-            async with self._api_gate():
+            async with self._background_gate() as gate_acquired:
+                if not gate_acquired:
+                    raise BackgroundBusy("API gate busy")
                 return await client.get_auction_history(
                     item_id, limit=200, offset=0
                 )
@@ -3479,6 +3540,11 @@ class StalzonePlugin(Star):
                             )
                         except asyncio.CancelledError:
                             raise
+                        except BackgroundBusy:
+                            logger.debug(
+                                "STALZONE arsenal refresh skipped: background API busy"
+                            )
+                            return
                         except (BadRequestError, NotFoundError) as exc:
                             logger.info(
                                 "STALZONE arsenal official item unavailable: %s (%s)",
@@ -3516,8 +3582,8 @@ class StalzonePlugin(Star):
                         resolved_count += 1
             except asyncio.CancelledError:
                 raise
-            except Exception:
-                logger.exception("STALZONE arsenal price refresh failed")
+            except Exception as exc:
+                logger.warning("STALZONE arsenal price refresh failed: %s", exc)
             if not resolved_count and not previous:
                 logger.warning(
                     "STALZONE arsenal refresh produced no prices; retrying next cycle"
@@ -3555,9 +3621,11 @@ class StalzonePlugin(Star):
                     await self._refresh_arsenal_snapshot()
             except asyncio.CancelledError:
                 raise
-            except Exception:
-                logger.exception("STALZONE arsenal background refresh failed")
-            await asyncio.sleep(60)
+            except Exception as exc:
+                logger.warning(
+                    "STALZONE arsenal background refresh failed: %s", exc
+                )
+            await asyncio.sleep(60 + self._jitter())
 
     def _start_arsenal_refresh(self) -> None:
         if not self._arsenal_static:
@@ -3745,7 +3813,7 @@ class StalzonePlugin(Star):
             self._api_cache_misses += 1
             return None
         self._api_cache_hits += 1
-        return copy.deepcopy(value)
+        return value
 
     def _cache_set(self, key: str, value: Any, ttl: float) -> None:
         now = time.monotonic()
@@ -3755,7 +3823,7 @@ class StalzonePlugin(Star):
                     self._api_cache.pop(old_key, None)
             if len(self._api_cache) >= 128:
                 self._api_cache.pop(next(iter(self._api_cache)), None)
-        self._api_cache[key] = (now + ttl, copy.deepcopy(value))
+        self._api_cache[key] = (now + ttl, value)
 
     def _cache_stats(self) -> tuple[int, int, int]:
         return (
@@ -5677,11 +5745,25 @@ class StalzonePlugin(Star):
             api_elapsed = 0.0
             try:
                 lock_started = time.monotonic()
-                async with self._background_api_lock:
+                async with self._background_slot() as acquired:
+                    if not acquired:
+                        logger.debug(
+                            "STALZONE price-watch skipped busy slot: %s/%s",
+                            region,
+                            item_id,
+                        )
+                        continue
                     lock_wait = time.monotonic() - lock_started
                     foreground_wait = await self._wait_foreground_idle()
                     api_started = time.monotonic()
-                    async with self._api_gate():
+                    async with self._background_gate() as gate_acquired:
+                        if not gate_acquired:
+                            logger.debug(
+                                "STALZONE price-watch skipped busy API gate: %s/%s",
+                                region,
+                                item_id,
+                            )
+                            continue
                         async with self._make_client(region=region) as client:
                             try:
                                 lots_payload = await client.get_auction_lots(
@@ -5716,9 +5798,11 @@ class StalzonePlugin(Star):
                         api_elapsed,
                         total_wait,
                     )
-            except Exception:
-                logger.exception(
-                    "STALZONE price-watch query failed for %s", item_id
+            except Exception as exc:
+                logger.warning(
+                    "STALZONE price-watch query failed for %s: %s",
+                    item_id,
+                    exc,
                 )
                 continue
             rows = watch_lot_rows(lots_payload, item_id)
@@ -5798,9 +5882,11 @@ class StalzonePlugin(Star):
                         if len(seen) > 100:
                             sub["seen"] = dict(list(seen.items())[-100:])
                     changed = True
-                except Exception:
-                    logger.exception(
-                        "STALZONE price-watch evaluation failed for %s", item_id
+                except Exception as exc:
+                    logger.warning(
+                        "STALZONE price-watch evaluation failed for %s: %s",
+                        item_id,
+                        exc,
                     )
                     continue
         if changed:
@@ -5817,17 +5903,19 @@ class StalzonePlugin(Star):
         self._watch_task = asyncio.create_task(self._watch_loop())
 
     async def _watch_loop(self) -> None:
-        await asyncio.sleep(20)
+        await asyncio.sleep(20 + self._jitter())
         while True:
             started = time.monotonic()
             try:
                 await self._watch_tick()
             except asyncio.CancelledError:
                 raise
-            except Exception:
-                logger.exception("STALZONE price-watch tick failed")
+            except Exception as exc:
+                logger.warning("STALZONE price-watch tick failed: %s", exc)
             elapsed = time.monotonic() - started
-            await asyncio.sleep(max(1.0, self._watch_interval() - elapsed))
+            await asyncio.sleep(
+                max(1.0, self._watch_interval() - elapsed + self._jitter())
+            )
 
     async def _handle_candidate(self, argument: str, event: Any) -> str | PluginReply:
         match = re.fullmatch(r"\s*#?(\d{1,2})\s*", str(argument or ""))
@@ -6254,6 +6342,24 @@ class StalzonePlugin(Star):
             shutil.rmtree(temp_dir, ignore_errors=True)
 
     @staticmethod
+    def _prune_temp_archives(data_dir: Path) -> None:
+        """Remove leftover official/update zip archives from old runs."""
+        cutoff = time.time() - 3600
+        for folder in (data_dir / "item_db", data_dir / "updates"):
+            if not folder.is_dir():
+                continue
+            try:
+                archives = list(folder.glob("*.zip"))
+            except OSError:
+                continue
+            for path in archives:
+                try:
+                    if path.stat().st_mtime < cutoff:
+                        path.unlink(missing_ok=True)
+                except OSError:
+                    continue
+
+    @staticmethod
     def _prune_update_backups(data_dir: Path) -> None:
         root = data_dir / "update_backups"
         if not root.is_dir():
@@ -6446,7 +6552,7 @@ class StalzonePlugin(Star):
 
     async def _update_auto_loop(self) -> None:
         try:
-            await asyncio.sleep(60)
+            await asyncio.sleep(60 + self._jitter())
             last_check: datetime | None = None
             while True:
                 if self._cfg_bool("auto_update", False):
@@ -6461,11 +6567,13 @@ class StalzonePlugin(Star):
                             logger.info("STALZONE automatic update: %s", result)
                         except asyncio.CancelledError:
                             raise
-                        except Exception:
-                            logger.exception("STALZONE automatic update failed")
+                        except Exception as exc:
+                            logger.warning(
+                                "STALZONE automatic update failed: %s", exc
+                            )
                         last_check = now
                         self._schedule_item_db_sync()
-                await asyncio.sleep(60)
+                await asyncio.sleep(60 + self._jitter())
         except asyncio.CancelledError:
             raise
 
@@ -6510,7 +6618,7 @@ class StalzonePlugin(Star):
 
     async def _auto_item_db_sync(self) -> None:
         try:
-            await asyncio.sleep(120)
+            await asyncio.sleep(120 + self._jitter())
             if not self._cfg_bool("auto_update", False):
                 return
             if self._item_db_lock.locked() or self._update_lock.locked():
@@ -6525,8 +6633,8 @@ class StalzonePlugin(Star):
                 self._save_item_db_sync_state()
         except asyncio.CancelledError:
             raise
-        except Exception:
-            logger.exception("STALZONE item-db daily sync failed")
+        except Exception as exc:
+            logger.warning("STALZONE item-db daily sync failed: %s", exc)
         finally:
             self._item_db_sync_task = None
 
@@ -9564,6 +9672,16 @@ class StalzonePlugin(Star):
             except Exception:
                 logger.exception("STALZONE automatic emission task shutdown failed")
         self._save_auto_state()
+        arsenal_task = self._arsenal_task
+        self._arsenal_task = None
+        if arsenal_task is not None and not arsenal_task.done():
+            arsenal_task.cancel()
+            try:
+                await arsenal_task
+            except asyncio.CancelledError:
+                pass
+            except Exception:
+                logger.exception("STALZONE arsenal task shutdown failed")
         item_db_task = self._item_db_task
         self._item_db_task = None
         if item_db_task is not None and not item_db_task.done():

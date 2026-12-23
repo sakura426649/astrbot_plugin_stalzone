@@ -3,6 +3,15 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.25.1 - 2026-12-23
+
+### Changed
+
+- Reduced background memory and disk usage: update/item-DB backups keep the latest 2 copies (previously 3), stale downloaded zips in `item_db/` and `updates/` older than 1 hour are removed at startup, cached API payloads are no longer deep-copied on every cache hit/store, and the emission state file is only rewritten when its content actually changes.
+- Background tasks now yield instead of queueing indefinitely: emission polling, arsenal refresh and price-watch use a bounded wait for the shared background API lock (2s) and API permits (5s), skipping the current round when busy. Periodic loops add 0–5s jitter and multi-group storm pushes pause 0.3s between targets.
+- Official API health is tracked per endpoint (region + path) instead of globally: three consecutive failures open a 30s circuit, subsequent failures back off 60/120/240/300s, other endpoints remain usable, and one success resets that endpoint. Connection timeout is now 3.5s (total 10s) and `Retry-After` waits are capped at 30s.
+- Periodic background-loop failures log concise single-line warnings instead of full tracebacks; the arsenal refresh task is also cancelled cleanly on plugin unload.
+
 ## 1.25.0 - 2026-12-22
 
 ### Added

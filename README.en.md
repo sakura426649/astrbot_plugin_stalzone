@@ -7,7 +7,7 @@
 Auction · Emissions · Players · Clans · Items · Candidates · Season Pass
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.25.0-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.25.1-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -157,9 +157,9 @@ The **Font rendering preview** plugin page lets you switch text scale (90%/100%/
 
 ### Network and background tasks
 
-- The official STALZONE client makes up to 3 attempts (2 retries) with backoff for timeouts, network errors, 429 and 5xx; three consecutive failures open a 30-second circuit breaker.
+- The official STALZONE client makes up to 3 attempts (2 retries) with a 3.5s connect timeout and 10s total timeout, backing off on timeouts, network errors, 429 and 5xx; `Retry-After` is capped at 30s. Circuit breakers are per endpoint (region + path): three consecutive failures open a 30-second circuit, later failures back off 60/120/240/300s, other endpoints stay unaffected, and one success resets the endpoint.
 - Optional Lunar and SC CORE enrichment clients also retry up to 3 times and fall back without affecting the primary query.
-- Emission polling, arsenal refresh and price-watch share one background API lock: at most one background request is in flight, and it yields to foreground commands before each call; interactive queries still have the remaining five permits.
+- Emission polling, arsenal refresh and price-watch share one background API lock: at most one background request is in flight, and it yields to foreground commands before each call; interactive queries still have the remaining five permits. Background tasks wait at most 2s for the background lock and 5s for an API permit, skipping the round instead of queueing behind a slow call; periodic loops add 0–5s jitter and multi-group pushes pause 0.3s between targets.
 - Price watch defaults to a three-minute interval, at most 8 distinct artifacts per tick, 3 types / 12 subscriptions per user and 8 types per session. The official API already delays new listings by about 10 minutes, so shorter polling is avoided to keep background load stable and low.
 
 ### Automatic emission alerts
@@ -261,7 +261,7 @@ The official history endpoint returns at most **200 records per request**. The p
 - The file is JSONC with a trailing `// en: official English name | key: localization key` comment per entry; English-only items such as AK-308 can stay blank.
 - Any existing Chinese name can be edited directly, even if it was already translated.
 - Fill `{item_id: "Chinese name"}` in that file and reload the plugin; `//` comments are ignored by the loader.
-- Backups are written to `data/plugin_data/astrbot_plugin_stalzone/item_db_backups/`; only the latest three are kept.
+- Backups are written to `data/plugin_data/astrbot_plugin_stalzone/item_db_backups/`; only the latest two are kept.
 - The project full package intentionally omits a small number of official/history icons (currently 15); the check reports `当前物品库图标：完整` and names those gaps instead of treating them as missing.
 - The command only updates the local installation/data directory. It never asks for or uses GitHub write access, and never pushes a repository; repository synchronization is a maintainer git/CI step.
 - The official database has no Chinese; this command also does not update `item_details.json` stats/descriptions.
