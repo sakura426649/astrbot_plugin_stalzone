@@ -7,7 +7,7 @@
 拍卖 · 风暴 · 玩家 · 战队 · 物品 · 候选卡 · 通行证计算
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.26.0-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.26.1-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -414,9 +414,9 @@
 
 官方 STALZONE API 目前只有 `GET /{region}/emission`（辐射风暴状态），没有暴风雪/暴风雪预警端点，所以 `/sz 暴风雪` 不做自动检测，而是由群成员手动触发预警：
 
-- 机器人会在当前群查询自己的群角色（OneBot `get_group_member_info`）；只有机器人自己是群主或管理员时才发送真正的 `@全体成员`。机器人是普通成员、角色查询失败、私聊或其他平台时，只发送普通提醒文本，并在末尾说明未 @全体成员的原因。
+- 机器人会在当前群查询自己的群角色（OneBot `get_group_member_info`）；只有机器人自己是群主或管理员时才发送真正的 `@全体成员`。机器人是普通成员、角色查询失败、私聊或其他平台时，只发送普通提醒文本（不 @全体成员）。
 - 同一会话（群）成功触发后冷却 120 秒，期间重复触发只回复剩余冷却秒数，避免刷屏和滥用 @全体。
-- 提醒文案会说明这是群成员手动触发、非官方自动检测，并提示准备防寒物资、留意游戏内广播/地图预报、在野外或北部区域注意霜冻与能见度下降、必要时寻找掩体。
+- 提醒文案：`【暴风雪预警】 已触发暴风雪提醒：暴风雪可能临近或已经开始。（群成员手动触发，非官方自动检测，请以游戏内实际情况为准）`
 - 任何群成员都可以触发，不需要管理员权限；可在游戏内广播或地图出现暴风雪征兆时使用，也欢迎按实际体验调整文案。
 - **临时功能提示**：暴风雪提醒是过渡性功能（官方 API 暂无暴风雪端点），指令名、文案、冷却时间、权限策略等后续可能根据游戏机制或实际使用情况调整、替换或移除。
 

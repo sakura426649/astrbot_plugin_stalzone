@@ -3,6 +3,14 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.26.1 - 2026-12-23
+
+### Fixed
+
+- `/sz 暴风雪` now sends the exact concise alert text:
+  `【暴风雪预警】 已触发暴风雪提醒：暴风雪可能临近或已经开始。（群成员手动触发，非官方自动检测，请以游戏内实际情况为准）`
+- Removed the extra frost/shelter advice and the appended permission/private notes. The bot's own group role now only controls whether `@全体成员` is included; without permission the same text is sent as a plain message.
+
 ## 1.26.0 - 2026-12-23
 
 ### Added

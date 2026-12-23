@@ -4024,7 +4024,11 @@ class AutoEmissionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0][0], "chain")
         self.assertEqual(results[0][1][0].kwargs["qq"], "all")
-        self.assertIn("暴风雪可能临近或已经开始", results[0][1][1].text)
+        self.assertEqual(
+            results[0][1][1].text,
+            "【暴风雪预警】 已触发暴风雪提醒：暴风雪可能临近或已经开始。"
+            "（群成员手动触发，非官方自动检测，请以游戏内实际情况为准）",
+        )
         self.assertEqual(bot.calls[0][0], "get_group_member_info")
         self.assertEqual(bot.calls[0][1]["group_id"], 456)
         self.assertEqual(bot.calls[0][1]["user_id"], 123)
@@ -4078,20 +4082,19 @@ class AutoEmissionTests(unittest.IsolatedAsyncioTestCase):
             BlizzardEvent(bot=RoleBot("member"))
         )
         self.assertEqual(result[0], "plain")
-        self.assertIn("暴风雪可能临近或已经开始", result[1])
-        self.assertIn("未检测到机器人有 @全体成员 权限", result[1])
+        self.assertEqual(result[1], main_module.BLIZZARD_ALERT_TEXT)
 
         plugin._blizzard_cooldowns.clear()
         result = await plugin._handle_blizzard(
             BlizzardEvent(bot=RoleBot(error=RuntimeError("adapter offline")))
         )
         self.assertEqual(result[0], "plain")
-        self.assertIn("未检测到机器人有 @全体成员 权限", result[1])
+        self.assertEqual(result[1], main_module.BLIZZARD_ALERT_TEXT)
 
         plugin._blizzard_cooldowns.clear()
         result = await plugin._handle_blizzard(BlizzardEvent(group_id=""))
         self.assertEqual(result[0], "plain")
-        self.assertIn("当前为私聊", result[1])
+        self.assertEqual(result[1], main_module.BLIZZARD_ALERT_TEXT)
 
     async def test_private_subscription_has_no_mention(self):
         class SubscribeEvent(FakeEvent):

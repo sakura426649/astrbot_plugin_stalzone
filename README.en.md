@@ -7,7 +7,7 @@
 Auction · Emissions · Players · Clans · Items · Candidates · Season Pass
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.26.0-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.26.1-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -213,7 +213,7 @@ Any group member or private-chat user can send `/sz 风暴订阅` to subscribe t
 
 ### Manual blizzard alert
 
-The official STALZONE API currently exposes only `GET /{region}/emission` (radiation storm status) and has no blizzard/snowstorm endpoint, so `/sz 暴风雪` is a manual member-triggered warning rather than an automatic detector. The bot checks its own group role through OneBot `get_group_member_info`: only a bot account that is the group owner or an admin sends a real `@all`; ordinary member roles, failed role lookups, private chats and other platforms fall back to plain text explaining why no mention was included. A 120-second per-session cooldown prevents repeated alerts. The message states that it was manually triggered, not officially detected, and advises preparing cold-weather supplies, watching in-game broadcasts/maps, and seeking shelter when frost or low visibility hits.
+The official STALZONE API currently exposes only `GET /{region}/emission` (radiation storm status) and has no blizzard/snowstorm endpoint, so `/sz 暴风雪` is a manual member-triggered warning rather than an automatic detector. The bot checks its own group role through OneBot `get_group_member_info`: only a bot account that is the group owner or an admin sends a real `@all`; ordinary member roles, failed role lookups, private chats and other platforms fall back to the same plain text without a mention. A 120-second per-session cooldown prevents repeated alerts. The exact alert text is: `【暴风雪预警】 已触发暴风雪提醒：暴风雪可能临近或已经开始。（群成员手动触发，非官方自动检测，请以游戏内实际情况为准）`
 
 **Temporary feature:** this is an interim feature because the official API has no blizzard endpoint; the command name, wording, cooldown and permission behavior may be adjusted, replaced or removed in a future release.
 

@@ -344,7 +344,7 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-PLUGIN_VERSION = "1.26.0"
+PLUGIN_VERSION = "1.26.1"
 ARSENAL_CACHE_VERSION = 7
 PLUGIN_NAME = "astrbot_plugin_stalzone"
 PLUGIN_REPO = "sakura426649/astrbot_plugin_stalzone"
@@ -358,10 +358,7 @@ ITEM_DB_BACKUP_KEEP = 2
 EMISSION_SEND_INTERVAL = 0.3
 BLIZZARD_COOLDOWN_SECONDS = 120.0
 BLIZZARD_ALERT_TEXT = (
-    "【暴风雪预警】\n"
-    "已触发暴风雪提醒：暴风雪可能临近或已经开始。\n"
-    "请留意游戏内广播与地图预报，提前准备防寒物资；"
-    "野外或北部区域注意霜冻与能见度下降，必要时尽快寻找掩体。\n"
+    "【暴风雪预警】 已触发暴风雪提醒：暴风雪可能临近或已经开始。"
     "（群成员手动触发，非官方自动检测，请以游戏内实际情况为准）"
 )
 ITEM_DB_FULL_RATIO = 0.90
@@ -2898,15 +2895,7 @@ class StalzonePlugin(Star):
             return event.chain_result(
                 [AstrAt(qq="all"), AstrPlain(BLIZZARD_ALERT_TEXT)]
             )
-        if not group_id:
-            return event.plain_result(
-                BLIZZARD_ALERT_TEXT + chr(10) + "（当前为私聊，无法 @全体成员）"
-            )
-        return event.plain_result(
-            BLIZZARD_ALERT_TEXT
-            + chr(10)
-            + "（未检测到机器人有 @全体成员 权限，本次仅发送普通提醒）"
-        )
+        return event.plain_result(BLIZZARD_ALERT_TEXT)
 
     def _handle_emission_subscribe(self, event: Any, argument: str = "") -> Any:
         action = str(argument or "").strip().lower()
