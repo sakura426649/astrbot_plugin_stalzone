@@ -65,6 +65,7 @@ try:  # Package import (normal AstrBot plugin loading).
         NotFoundError,
         StalzoneAPIClient,
         StalzoneAPIError,
+        build_http_timeout,
         normalize_base_url,
     )
     from .balance_history import BalanceHistory
@@ -200,6 +201,7 @@ except ImportError:  # Direct execution / flat import fallback.
         NotFoundError,
         StalzoneAPIClient,
         StalzoneAPIError,
+        build_http_timeout,
         normalize_base_url,
     )
     from balance_history import BalanceHistory  # type: ignore[no-redef]
@@ -344,7 +346,7 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-PLUGIN_VERSION = "1.26.2"
+PLUGIN_VERSION = "1.27.0"
 ARSENAL_CACHE_VERSION = 7
 PLUGIN_NAME = "astrbot_plugin_stalzone"
 PLUGIN_REPO = "sakura426649/astrbot_plugin_stalzone"
@@ -389,6 +391,7 @@ CONFIG_PATHS = {
     "client_secret": ("api", "client_secret"),
     "region": ("api", "region"),
     "api_base": ("api", "api_base"),
+    "api_timeout": ("api", "api_timeout"),
     "render_mode": ("display", "render_mode"),
     "font_path": ("display", "font_path"),
     "font_scale": ("display", "font_scale"),
@@ -427,6 +430,7 @@ CONFIG_DEFAULTS = {
     "client_secret": "",
     "region": "ru",
     "api_base": "https://eapi.stalzone.com",
+    "api_timeout": 10.0,
     "render_mode": "auto",
     "font_path": "",
     "font_scale": "1.00",
@@ -1096,6 +1100,7 @@ class StalzonePlugin(Star):
         self._pending_choices: dict[str, PendingChoice] = {}
         self._http_client: httpx.AsyncClient | None = None
         self._http_base = ""
+        self._http_timeout = 0.0
         self._icons_pruned_at = 0.0
         self._api_cache: dict[str, tuple[float, Any]] = {}
         self._clan_cache: dict[str, tuple[float, list[dict[str, Any]]]] = {}
@@ -2082,6 +2087,15 @@ class StalzonePlugin(Star):
         configured = self._cfg("api_base", "")
         return str(configured or os.getenv("STALZONE_API_BASE") or PRODUCTION_BASE_URL).strip()
 
+    def _api_timeout(self) -> float:
+        try:
+            value = float(self._cfg("api_timeout", DEFAULT_TIMEOUT_SECONDS))
+        except (TypeError, ValueError):
+            value = DEFAULT_TIMEOUT_SECONDS
+        if value <= 0:
+            value = DEFAULT_TIMEOUT_SECONDS
+        return max(5.0, min(60.0, value))
+
     def _is_demo(self) -> bool:
         try:
             return normalize_base_url(self._api_base()).rstrip("/") == DEMO_BASE_URL
@@ -2091,14 +2105,20 @@ class StalzonePlugin(Star):
     def _shared_http_client(self) -> httpx.AsyncClient:
         """Reuse one connection pool across commands instead of re-handshaking."""
         base = normalize_base_url(self._api_base())
-        if self._http_client is None or self._http_base != base:
+        timeout = self._api_timeout()
+        if (
+            self._http_client is None
+            or self._http_base != base
+            or self._http_timeout != timeout
+        ):
             previous = self._http_client
             self._http_client = httpx.AsyncClient(
                 base_url=base,
-                timeout=httpx.Timeout(10.0, connect=3.5),
+                timeout=build_http_timeout(timeout),
                 follow_redirects=True,
             )
             self._http_base = base
+            self._http_timeout = timeout
             if previous is not None:
                 try:
                     asyncio.get_running_loop().create_task(previous.aclose())
@@ -2113,6 +2133,7 @@ class StalzonePlugin(Star):
             region=region or self._region(),
             base_url=self._api_base(),
             client=self._shared_http_client(),
+            timeout=self._api_timeout(),
             health=self._api_health,
         )
 
@@ -9786,7 +9807,7 @@ class StalzonePlugin(Star):
             "faction_icons": faction_files,
             "data_dir_ok": os.access(data_dir, os.W_OK),
             "concurrency": 6,
-            "timeout": DEFAULT_TIMEOUT_SECONDS,
+            "timeout": self._api_timeout(),
             "retries": DEFAULT_MAX_RETRIES,
             "retry_base": DEFAULT_RETRY_BASE_DELAY,
             "api_requests": api_health["total"],

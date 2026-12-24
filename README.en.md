@@ -7,7 +7,7 @@
 Auction · Emissions · Players · Clans · Items · Candidates · Season Pass
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.26.2-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.27.0-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -117,6 +117,7 @@ The WebUI groups settings under **API & region / Display & images / Query behavi
 | `client_secret` | empty | STALZONE API application Client-Secret |
 | `region` | `ru` | `ru` / `eu` / `na` / `sea` / `nea` |
 | `api_base` | production | `https://eapi.stalzone.com`; use `https://dapi.stalzone.com` for the demo environment |
+| `api_timeout` | `10` | API request timeout in seconds (5–60). On a slow network where eapi often needs ~20s, set it to `30`; the first timeout is retried once with `2×timeout + 5s` (default 10s → 25s) |
 | `render_mode` | `auto` | `auto`, `text` or `image` |
 | `auction_display_mode` | `aggregate` | `aggregate` (quantities grouped, 30-row limits) or `full` (render every fetched active lot, no aggregation/truncation) |
 | `auto_update` | `false` | Enable automatic updates; default off, toggle with `/sz 自动更新 开启/关闭`; updates automatically when a newer version exists |
@@ -159,7 +160,7 @@ The **Font rendering preview** plugin page lets you switch text scale (90%/100%/
 
 ### Network and background tasks
 
-- The official STALZONE client makes up to 3 attempts (2 retries) with a 3.5s connect timeout and 10s total timeout, backing off on timeouts, network errors, 429 and 5xx; `Retry-After` is capped at 30s. Circuit breakers are per endpoint (region + path): three consecutive failures open a 30-second circuit, later failures back off 60/120/240/300s, other endpoints stay unaffected, and one success resets the endpoint.
+- The official STALZONE client makes up to 3 attempts (2 retries). The per-request timeout defaults to 10s (connect timeout scales with it, 3.5s by default) and can be changed to 5–60s with `api_timeout` under WebUI → API & region. A timeout is not retried with the same short limit: the first timeout retries once with `2×timeout + 5s` (default 10s → 25s) before reporting a timeout, so a slow network that needs ~20s per response can still succeed on the second attempt. Network errors, 429 and 5xx use backoff retries with `Retry-After` capped at 30s. Circuit breakers are per endpoint (region + path): three consecutive failures open a 30-second circuit, later failures back off 60/120/240/300s, other endpoints stay unaffected, and one success resets the endpoint.
 - Optional Lunar and SC CORE enrichment clients also retry up to 3 times and fall back without affecting the primary query.
 - Emission polling, arsenal refresh and price-watch share one background API lock: at most one background request is in flight, and it yields to foreground commands before each call; interactive queries still have the remaining five permits. Background tasks wait at most 2s for the background lock and 5s for an API permit, skipping the round instead of queueing behind a slow call; periodic loops add 0–5s jitter and multi-group pushes pause 0.3s between targets.
 - Price watch defaults to a three-minute interval, at most 8 distinct artifacts per tick, 3 types / 12 subscriptions per user and 8 types per session. The official API already delays new listings by about 10 minutes, so shorter polling is avoided to keep background load stable and low.

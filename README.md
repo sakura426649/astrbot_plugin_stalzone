@@ -7,7 +7,7 @@
 拍卖 · 风暴 · 玩家 · 战队 · 物品 · 候选卡 · 通行证计算
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.26.2-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.27.0-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -342,6 +342,7 @@
 | `client_secret` | 空 | STALZONE API 应用 Client-Secret；UI 会掩码 |
 | `region` | `ru` | `ru` / `eu` / `na` / `sea` / `nea`；EU 群建议 `eu` |
 | `api_base` | 生产 | 默认 `https://eapi.stalzone.com`；可切 `https://dapi.stalzone.com` 演示环境 |
+| `api_timeout` | `10` | API 请求超时秒数（5–60）。到 eapi 延迟经常接近 20 秒时建议设为 `30`；超时后会自动延长一次超时（10 秒→25 秒）重试 |
 | `render_mode` | `auto` | `auto` / `text` / `image` |
 | `auction_display_mode` | `aggregate` | `aggregate`（聚合显示，同数量同品质只留最低买断，沿用 30 条限制）或 `full`（全部显示，跳过聚合与截断，渲染所有查到的在售条目） |
 | `llm_tools_enabled` | `true` | 允许大模型通过函数调用主动查询并发送图片；需在 AstrBot 模型服务中启用函数调用 |
@@ -377,7 +378,7 @@
 
 ### 网络与后台任务
 
-- 官方 STALZONE API 客户端默认 **3 次尝试**（2 次重试），连接超时 3.5 秒、总超时 10 秒；对超时、网络错误、429 和 5xx 做退避重试，`Retry-After` 最多等待 30 秒。熔断按接口路径（区服 + 端点）独立计数：同一端点连续失败 3 次后打开 30 秒熔断，后续失败按 60/120/240/300 秒递增退避；其他端点不受影响，成功一次即恢复。
+- 官方 STALZONE API 客户端默认 **3 次尝试**（2 次重试），单次请求超时默认 10 秒（连接超时随总超时缩放，默认 3.5 秒），可在 WebUI「API 与区服」用 `api_timeout` 调整为 5–60 秒。请求超时不会拿同一个超时上限反复硬重试：第一次超时后会把超时延长为 `2×当前超时 + 5 秒`（默认 10 秒 → 25 秒）再试一次，仍失败才报超时；这样响应需要约 20 秒的慢网络也能在第二次尝试成功。对网络错误、429 和 5xx 做退避重试，`Retry-After` 最多等待 30 秒。熔断按接口路径（区服 + 端点）独立计数：同一端点连续失败 3 次后打开 30 秒熔断，后续失败按 60/120/240/300 秒递增退避；其他端点不受影响，成功一次即恢复。
 - Lunar 第三方战报和 SC CORE 历史补全也各自最多重试 3 次；失败时按可选数据回退，不影响主查询。
 - 风暴轮询、军械库后台刷新、价格关注共享同一个后台 API 锁：后台任务一次只发一个请求，并在每次请求前让路给前台用户查询；前台仍可使用其余 5 个并发许可，降低后台刷新期间用户查询失败/排队的情况。后台任务最多等待后台锁 2 秒、等待 API 许可 5 秒，超时直接跳过本轮而不是无限排队，避免一个慢接口拖住全部后台任务；各周期任务加入 0–5 秒随机抖动，多群推送之间间隔 0.3 秒。
 - 价格关注默认每 3 分钟轮询，每轮最多 8 种不同神器；单用户最多 3 种/12 条、单会话最多 8 种。官方拍卖 API 有约 10 分钟延迟，因此不追求更短轮询；相较社区传闻的官方上限（20 次/秒、400 次/分钟，未确认）保持明显保守，不滥用 API。
@@ -517,7 +518,7 @@ pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
 - **静态数据**：物品索引、物品详情、常用图标和 2023–2026 平衡公告、2026-12-02 完整补丁随插件打包；完整 2,670 图标保留在 GitHub 仓库 `item_icons/`，可按需手动安装，离线可查。
 - **第三方数据**：Lunar 用于玩家资料 K/D/KDA 补充，并在官方拍卖历史为空/400 时提供成交缓存兜底（卡面标注「Lunar 第三方成交缓存」）；SC CORE 只用于官方历史翻页失效时的旧成交补全；两者都会在输出中标注来源。
 - **性能**：物品搜索使用别名缓存和模糊匹配预筛；搜索、图片渲染和 base64 编码在线程池执行；官方 API 复用同一个 `httpx.AsyncClient` 连接池。
-- **API 缓存、重试与并发**：普通拍卖在售/成交缓存 20 秒，风暴状态缓存 10 秒；429/5xx/超时最多重试 2 次并指数退避；同一时刻最多 6 个查询进入 API 处理；同一群默认 1 秒查询冷却。带日期的历史查询不缓存，保证翻页结果准确。
+- **API 缓存、重试与并发**：普通拍卖在售/成交缓存 20 秒，风暴状态缓存 10 秒；429/5xx 最多重试 2 次并指数退避，超时只延长一次超时重试（默认 10 秒→25 秒）；同一时刻最多 6 个查询进入 API 处理；同一群默认 1 秒查询冷却。带日期的历史查询不缓存，保证翻页结果准确。
 - **缓存上限**：候选按群/会话保存 10 分钟，最多 200 个会话；SC CORE 物品键最多 4096 条；物品图标超过 30 天清理；临时卡片图超过 24 小时清理；帮助图只保留当前版本/区服/环境的一份。
 - **更新不会覆盖的本地数据**：运行时 `item_index.json`、`item_name_overrides.json`、`item_aliases.json`、`price_watch.json`、`emission_auto_state.json`、`background_crops.json`、上传背景、下载图标、`item_db_backups/` 和 `update_backups/` 都在插件数据目录；插件包内的 `item_details.json`、`balance_history.json`、`translations/zh_items.json`、`arsenal_items.json`、`assets/` 属于作者维护数据，升级会覆盖，请勿直接修改。
 

@@ -3679,6 +3679,18 @@ class AutoEmissionTests(unittest.IsolatedAsyncioTestCase):
         plugin.config["emission_auto_notify"] = False
         self.assertFalse(plugin._auto_notify_enabled())
 
+    def test_api_timeout_config_clamps(self):
+        plugin = self.make_plugin()
+        self.assertEqual(plugin._api_timeout(), 10.0)
+        plugin.config["api_timeout"] = 30
+        self.assertEqual(plugin._api_timeout(), 30.0)
+        plugin.config["api_timeout"] = 1
+        self.assertEqual(plugin._api_timeout(), 5.0)
+        plugin.config["api_timeout"] = 999
+        self.assertEqual(plugin._api_timeout(), 60.0)
+        plugin.config["api_timeout"] = "bad"
+        self.assertEqual(plugin._api_timeout(), 10.0)
+
     def test_background_config_applies_globally(self):
         import image_renderer as renderer
 

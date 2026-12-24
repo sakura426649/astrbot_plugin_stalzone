@@ -226,6 +226,69 @@ class APIClientTests(unittest.IsolatedAsyncioTestCase):
         finally:
             await api.aclose()
 
+    async def test_custom_timeout_scales_connect_cap(self):
+        api = StalzoneAPIClient("id", "secret", timeout=30.0)
+        try:
+            self.assertEqual(api._client.timeout.read, 30.0)
+            self.assertAlmostEqual(api._client.timeout.connect, 10.5)
+        finally:
+            await api.aclose()
+
+    async def test_timeout_retries_once_with_longer_timeout(self):
+        seen: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(request)
+            if len(seen) == 1:
+                raise httpx.ReadTimeout("slow", request=request)
+            return httpx.Response(200, json=[])
+
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(handler), base_url="https://api.test"
+        ) as http:
+            api = StalzoneAPIClient(
+                "cid",
+                "secret",
+                region="eu",
+                client=http,
+                timeout=10.0,
+                max_retries=2,
+                retry_base_delay=0,
+            )
+            payload = await api.get_regions()
+        self.assertEqual(payload, [])
+        self.assertEqual(len(seen), 2)
+        first = seen[0].extensions["timeout"]
+        second = seen[1].extensions["timeout"]
+        self.assertEqual(first["read"], 10.0)
+        self.assertAlmostEqual(first["connect"], 3.5)
+        self.assertEqual(second["read"], 25.0)
+        self.assertAlmostEqual(second["connect"], 8.75)
+
+    async def test_timeout_stops_after_extended_retry(self):
+        calls = 0
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            nonlocal calls
+            calls += 1
+            raise httpx.ReadTimeout("slow", request=request)
+
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(handler), base_url="https://api.test"
+        ) as http:
+            api = StalzoneAPIClient(
+                "cid",
+                "secret",
+                region="eu",
+                client=http,
+                timeout=10.0,
+                max_retries=2,
+                retry_base_delay=0,
+            )
+            with self.assertRaises(NetworkError):
+                await api.get_emission()
+        self.assertEqual(calls, 2)
+
     async def test_success_and_auth_headers(self):
         seen: list[httpx.Request] = []
 

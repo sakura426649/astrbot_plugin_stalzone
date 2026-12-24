@@ -3,6 +3,17 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.27.0 - 2026-12-25
+
+### Added
+
+- New `api_timeout` setting under WebUI → API & region (default 10s, allowed 5–60s) for machines with high latency to the official eAPI. Increasing it (for example to 30s) lets slow-but-working responses complete instead of failing every time at 10s.
+
+### Changed
+
+- Timeout retries no longer repeat the same short timeout. If a request times out, the client retries once with an extended timeout (`2×timeout + 5s`, so default 10s → 25s) before raising `NetworkError`; a second timeout fails after that retry instead of wasting a third attempt. The connect timeout now scales with the configured timeout (default 3.5s, up to 15s).
+- The diagnostic card reports the configured `api_timeout`; timeout errors now mention that administrators can raise it in WebUI if the problem persists.
+
 ## 1.26.2 - 2026-12-24
 
 ### Changed

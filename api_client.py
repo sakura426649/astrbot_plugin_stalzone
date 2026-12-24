@@ -28,6 +28,7 @@ from astrbot.api import logger
 PRODUCTION_BASE_URL = "https://eapi.stalzone.com"
 DEMO_BASE_URL = "https://dapi.stalzone.com"
 DEFAULT_TIMEOUT_SECONDS = 10.0
+MAX_RETRY_TIMEOUT_SECONDS = 60.0
 DEFAULT_MAX_RETRIES = 2
 DEFAULT_RETRY_BASE_DELAY = 0.5
 RETRY_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
@@ -214,7 +215,10 @@ class ServerError(StalzoneAPIError):
 
 
 class NetworkError(StalzoneAPIError):
-    user_message = "连接官方数据服务超时，请稍后重试。"
+    user_message = (
+        "连接官方数据服务超时，请稍后重试；若持续超时，"
+        "请管理员在 WebUI 调大「API 请求超时」。"
+    )
 
 
 class ResponseError(StalzoneAPIError):
@@ -245,6 +249,13 @@ def normalize_region(value: str | None) -> str:
     return region
 
 
+def build_http_timeout(timeout: float) -> httpx.Timeout:
+    """Build a request timeout; scale the connect cap on slow networks."""
+    base = max(1.0, float(timeout))
+    connect = min(base, min(15.0, max(3.5, base * 0.35)))
+    return httpx.Timeout(base, connect=connect)
+
+
 class StalzoneAPIClient:
     """Small async wrapper around the STALZONE OpenAPI endpoints."""
 
@@ -268,14 +279,14 @@ class StalzoneAPIClient:
 
         self.region = normalize_region(region)
         self.base_url = normalize_base_url(base_url)
-        self.timeout = timeout
+        self.timeout = max(1.0, float(timeout))
         self.max_retries = max(0, min(int(max_retries), 5))
         self.retry_base_delay = max(0.0, float(retry_base_delay))
         self.health = health
         self._owns_client = client is None
         self._client = client or httpx.AsyncClient(
             base_url=self.base_url,
-            timeout=httpx.Timeout(timeout, connect=min(3.5, timeout)),
+            timeout=build_http_timeout(self.timeout),
             follow_redirects=True,
         )
 
@@ -323,6 +334,8 @@ class StalzoneAPIClient:
         attempts = self.max_retries + 1
         response: httpx.Response | None = None
         started = time.monotonic()
+        attempt_timeout = self.timeout
+        timeout_extended = False
 
         for attempt in range(attempts):
             if self.health is not None:
@@ -332,9 +345,25 @@ class StalzoneAPIClient:
                     path,
                     params=params,
                     headers=self._headers(),
+                    timeout=build_http_timeout(attempt_timeout),
                 )
             except httpx.TimeoutException as exc:
-                if attempt + 1 < attempts:
+                if attempt + 1 < attempts and not timeout_extended:
+                    # A slow-but-alive network can miss the base timeout while
+                    # the response is still on its way. Extend once instead of
+                    # repeating the same 10-second limit until it fails.
+                    attempt_timeout = min(
+                        MAX_RETRY_TIMEOUT_SECONDS,
+                        self.timeout * 2 + 5.0,
+                    )
+                    timeout_extended = True
+                    logger.debug(
+                        "STALZONE API timeout retry path=%s attempt=%d "
+                        "next_timeout=%.1fs",
+                        path,
+                        attempt + 1,
+                        attempt_timeout,
+                    )
                     await self._retry_delay(attempt, None)
                     continue
                 latency = int((time.monotonic() - started) * 1000)
@@ -343,9 +372,11 @@ class StalzoneAPIClient:
                         path, None, latency, str(exc), trip=True
                     )
                 logger.warning(
-                    "STALZONE API timeout path=%s attempts=%d latency=%dms",
+                    "STALZONE API timeout path=%s attempts=%d timeout=%.1fs "
+                    "latency=%dms",
                     path,
-                    attempts,
+                    attempt + 1,
+                    attempt_timeout,
                     latency,
                 )
                 raise NetworkError(f"Request timed out: {path}") from exc
@@ -361,7 +392,7 @@ class StalzoneAPIClient:
                 logger.warning(
                     "STALZONE API network failure path=%s attempts=%d latency=%dms error=%r",
                     path,
-                    attempts,
+                    attempt + 1,
                     latency,
                     exc,
                 )
