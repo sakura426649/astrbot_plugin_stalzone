@@ -3,6 +3,15 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.28.0 - 2026-12-25
+
+### Added
+
+- New `/sz 超时设置 <秒数>` command (aliases: `设置超时`, `api_timeout`, `timeout`) to change the official API request timeout without opening WebUI:
+  - Accepts 5–60 seconds, including `30`, `30s` and `30秒`; persists to `api_timeout` and takes effect on the next request.
+  - Requires AstrBot admin / QQ group owner / QQ group admin, matching the other configuration commands.
+  - Missing or invalid arguments return the unified usage card / clear validation error; `/sz 超时设置 查看` shows the current value.
+
 ## 1.27.0 - 2026-12-25
 
 ### Added

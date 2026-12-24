@@ -7,7 +7,7 @@
 拍卖 · 风暴 · 玩家 · 战队 · 物品 · 候选卡 · 通行证计算
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.27.0-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.28.0-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -134,6 +134,7 @@
 | `/sz 检查` / `/sz 物品库检查` / `/sz 物品库更新` | 先补齐项目 full 图标，再用 EXBO 官方库补全索引/图标；全部条目导出为可编辑 JSONC 汉化表（已有中文预填） | `/sz 物品库检查` |
 | `/sz 风暴提醒 白名单/黑名单 <群号>` | 修改自动风暴提醒白名单，与 WebUI 配置共享 | `/sz 风暴提醒 白名单 123456789` |
 | `/sz 区服切换 <ru/eu/na/sea/nea>` | 修改默认查询区服 | `/sz 区服切换 eu` |
+| `/sz 超时设置 <秒数>` | 修改 API 请求超时（5–60 秒），写回 WebUI 的 `api_timeout`；管理员/群主/群管可用 | `/sz 超时设置 30` |
 | `/sz 拍卖显示模式 <0/1/聚合/全部>` | 切换拍卖聚合/全部显示 | `/sz 拍卖显示模式 1` |
 | `/sz 插件更新` / `/sz 更新` / `/sz update` | 通过 GitHub Release 检查并自更新；管理员/群主/群管可用 | `/sz 插件更新` |
 | `/sz 自动更新 [开启|关闭] [HH:MM]` | 查看/修改自动更新状态与每日检查时间；默认关闭，时间可选（UTC+8） | `/sz 自动更新 开启 04:30`；`/sz 自动更新 关闭` |
@@ -342,7 +343,7 @@
 | `client_secret` | 空 | STALZONE API 应用 Client-Secret；UI 会掩码 |
 | `region` | `ru` | `ru` / `eu` / `na` / `sea` / `nea`；EU 群建议 `eu` |
 | `api_base` | 生产 | 默认 `https://eapi.stalzone.com`；可切 `https://dapi.stalzone.com` 演示环境 |
-| `api_timeout` | `10` | API 请求超时秒数（5–60）。到 eapi 延迟经常接近 20 秒时建议设为 `30`；超时后会自动延长一次超时（10 秒→25 秒）重试 |
+| `api_timeout` | `10` | API 请求超时秒数（5–60）。到 eapi 延迟经常接近 20 秒时建议设为 `30`；超时后会自动延长一次超时（10 秒→25 秒）重试；也可用 `/sz 超时设置 30` 修改 |
 | `render_mode` | `auto` | `auto` / `text` / `image` |
 | `auction_display_mode` | `aggregate` | `aggregate`（聚合显示，同数量同品质只留最低买断，沿用 30 条限制）或 `full`（全部显示，跳过聚合与截断，渲染所有查到的在售条目） |
 | `llm_tools_enabled` | `true` | 允许大模型通过函数调用主动查询并发送图片；需在 AstrBot 模型服务中启用函数调用 |

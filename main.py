@@ -346,7 +346,7 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-PLUGIN_VERSION = "1.27.0"
+PLUGIN_VERSION = "1.28.0"
 ARSENAL_CACHE_VERSION = 7
 PLUGIN_NAME = "astrbot_plugin_stalzone"
 PLUGIN_REPO = "sakura426649/astrbot_plugin_stalzone"
@@ -1056,6 +1056,17 @@ USAGE = {
         "  /sz 自动更新 开启 04:30\n"
         "  /sz 自动更新 关闭"
     ),
+    "api_timeout": (
+        "用法：/sz 超时设置 <秒数>\n"
+        "别名：/sz api_timeout <秒数>\n"
+        "说明：修改官方 API 单次请求超时（秒），默认 10，范围 5–60；慢网络可设为 30\n"
+        "参数：\n"
+        "  秒数   必填，5–60 秒；支持 30 / 30s / 30秒\n"
+        "权限：AstrBot 管理员 / QQ 群主 / QQ 群管理员\n"
+        "示例：\n"
+        "  /sz 超时设置 30\n"
+        "  /sz 超时设置 20"
+    ),
 }
 
 USAGE_META = {
@@ -1078,6 +1089,7 @@ USAGE_META = {
     "set_region": ("默认区服设置", "REGION", "#54D6A1"),
     "auction_mode": ("拍卖显示模式", "DISPLAY MODE", "#FFB454"),
     "auto_update": ("自动更新设置", "AUTO UPDATE", "#54D6A1"),
+    "api_timeout": ("API 超时设置", "API TIMEOUT", "#54D6A1"),
 }
 
 
@@ -7445,6 +7457,38 @@ class StalzonePlugin(Star):
         suffix = "" if saved else "（配置保存失败，重启后可能失效）"
         return f"默认区服已切换为 {value.upper()}{suffix}。"
 
+    def _handle_api_timeout(self, argument: str) -> str:
+        raw = str(argument or "").strip()
+        if not raw:
+            return USAGE["api_timeout"]
+        if raw.lower() in {"查看", "状态", "status"}:
+            return (
+                f"当前 API 请求超时为 {self._api_timeout():g} 秒"
+                "（允许范围 5–60 秒）。"
+            )
+        match = re.fullmatch(
+            r"(\d+(?:\.\d+)?)\s*(?:秒|s)?", raw, re.IGNORECASE
+        )
+        if match is None:
+            return (
+                "超时时间格式不正确，请填写 5–60 的数字（单位秒），"
+                "例如 /sz 超时设置 30。"
+            )
+        value = float(match.group(1))
+        if not 5.0 <= value <= 60.0:
+            return (
+                "API 请求超时范围是 5–60 秒，"
+                "例如 /sz 超时设置 30。"
+            )
+        stored = round(value, 1)
+        self._set_cfg("api_timeout", float(stored))
+        saved = self._persist_config()
+        suffix = "" if saved else "（配置保存失败，重启后可能失效）"
+        return (
+            f"API 请求超时已设置为 {stored:g} 秒{suffix}，"
+            "下一次请求生效。"
+        )
+
     def _auto_update_status_text(self) -> str:
         enabled = self._cfg_bool("auto_update", False)
         label = self._auto_update_time_label(
@@ -7606,7 +7650,13 @@ class StalzonePlugin(Star):
                 "该名称管理操作仅 AstrBot 管理员、QQ 群主或群管理员可用。"
             )
             return
-        if sub in {"alert", "set_region", "auction_mode", "auto_update"}:
+        if sub in {
+            "alert",
+            "set_region",
+            "auction_mode",
+            "auto_update",
+            "api_timeout",
+        }:
             if not privileged:
                 yield event.plain_result(
                     "该指令仅 AstrBot 管理员、QQ 群主或群管理员可用。"
@@ -7618,6 +7668,8 @@ class StalzonePlugin(Star):
                 result = self._handle_set_region(arg)
             elif sub == "auto_update":
                 result = self._handle_auto_update(arg)
+            elif sub == "api_timeout":
+                result = self._handle_api_timeout(arg)
             else:
                 result = self._handle_auction_mode(arg)
             if result:

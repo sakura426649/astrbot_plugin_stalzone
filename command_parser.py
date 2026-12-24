@@ -172,6 +172,10 @@ ALIASES = {
     "默认区服": "set_region",
     "拍卖显示模式": "auction_mode",
     "显示模式": "auction_mode",
+    "超时设置": "api_timeout",
+    "设置超时": "api_timeout",
+    "api_timeout": "api_timeout",
+    "timeout": "api_timeout",
 }
 
 

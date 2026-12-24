@@ -7,7 +7,7 @@
 Auction · Emissions · Players · Clans · Items · Candidates · Season Pass
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.27.0-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.28.0-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -84,6 +84,7 @@ Source: the official winter season roadmap on Steam; Chinese names follow commun
 | `/sz 军械库` / `/sz arsenal` | Arsenal buy-list image with daily limits and 10K reputation cost; background refresh can be set to every N hours, daily at an hour, or off | `/sz 军械库` |
 | `/sz 千里眼` / `/sz roadmap` | Season roadmap timeline with active/next markers | `/sz 千里眼` |
 | `/sz emission [region]` | Time since the last emission and current status |
+| `/sz 超时设置 <seconds>` | Change the API request timeout (5–60s) and save it to `api_timeout`; admin/group owner/manager only |
 | `/sz 风暴订阅 [cancel/status]` | One-shot subscription to the next storm (group mention, private DM) |
 | `/sz 暴风雪` / `/sz blizzard` | Returns a confirmation prompt; `/sz 暴风雪确认` or `/sz 暴风雪 提醒/确认/发送` sends the warning directly |
 | `/sz player <name/UUID> [region]` | Public profile, clan, PvP estimate and optional Lunar data |
@@ -117,7 +118,7 @@ The WebUI groups settings under **API & region / Display & images / Query behavi
 | `client_secret` | empty | STALZONE API application Client-Secret |
 | `region` | `ru` | `ru` / `eu` / `na` / `sea` / `nea` |
 | `api_base` | production | `https://eapi.stalzone.com`; use `https://dapi.stalzone.com` for the demo environment |
-| `api_timeout` | `10` | API request timeout in seconds (5–60). On a slow network where eapi often needs ~20s, set it to `30`; the first timeout is retried once with `2×timeout + 5s` (default 10s → 25s) |
+| `api_timeout` | `10` | API request timeout in seconds (5–60). On a slow network where eapi often needs ~20s, set it to `30`; the first timeout is retried once with `2×timeout + 5s` (default 10s → 25s); can also be changed with `/sz 超时设置 30` |
 | `render_mode` | `auto` | `auto`, `text` or `image` |
 | `auction_display_mode` | `aggregate` | `aggregate` (quantities grouped, 30-row limits) or `full` (render every fetched active lot, no aggregation/truncation) |
 | `auto_update` | `false` | Enable automatic updates; default off, toggle with `/sz 自动更新 开启/关闭`; updates automatically when a newer version exists |

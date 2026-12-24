@@ -827,6 +827,50 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(plugin.config["auction_display_mode"], "aggregate")
         self.assertIn("只能", plugin._handle_set_region("地心"))
 
+    async def test_api_timeout_command_updates_config(self):
+        class AdminEvent(FakeEvent):
+            role = "admin"
+
+            def is_admin(self):
+                return True
+
+        plugin = self.make_plugin()
+        results = []
+        async for item in plugin.sz(AdminEvent("/sz 超时设置 30")):
+            results.append(item[1])
+        self.assertIn("30", "\n".join(results))
+        self.assertEqual(plugin.config["api_timeout"], 30)
+        self.assertEqual(plugin._api_timeout(), 30.0)
+
+        results = []
+        async for item in plugin.sz(AdminEvent("/sz 超时设置 20s")):
+            results.append(item[1])
+        self.assertIn("20", "\n".join(results))
+        self.assertEqual(plugin.config["api_timeout"], 20)
+
+        results = []
+        async for item in plugin.sz(AdminEvent("/sz 超时设置 查看")):
+            results.append(item[1])
+        self.assertIn("20", "\n".join(results))
+
+        results = []
+        async for item in plugin.sz(AdminEvent("/sz 超时设置 1")):
+            results.append(item[1])
+        self.assertIn("5–60", "\n".join(results))
+        self.assertEqual(plugin.config["api_timeout"], 20)
+
+        results = []
+        async for item in plugin.sz(AdminEvent("/sz 超时设置")):
+            results.append(item[1])
+        self.assertIn("用法：", "\n".join(results))
+        self.assertIn("参数：", "\n".join(results))
+
+        results = []
+        async for item in plugin.sz(FakeEvent("/sz 超时设置 30")):
+            results.append(item[1])
+        self.assertIn("仅 AstrBot 管理员", "\n".join(results))
+        self.assertEqual(plugin.config["api_timeout"], 20)
+
     def test_group_owner_and_admin_are_privileged(self):
         class RawEvent:
             role = "member"
