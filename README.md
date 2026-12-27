@@ -7,7 +7,7 @@
 拍卖 · 风暴 · 玩家 · 战队 · 物品 · 候选卡 · 通行证计算
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.28.0-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.28.1-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -318,7 +318,7 @@
 
 - 按 12 月 / 1 月 / 2 月分列，显示所有限时活动、通行证加速、异常涌动、排位和剧情任务。
 - 按类型着色：节日/限时（绿）、通行证（蓝）、异常涌动（金）、排位/熔毁（红）、剧情（粉）。
-- 按北京时间自动标记「进行中」和「下一场」，已结束的活动自动变灰；顶部显示赛季周期、当前日期和进行中数量。
+- 按北京时间自动标记「进行中」和「下一场」，已结束的活动自动变灰；顶部显示赛季周期、当前日期和进行中数量。活动按 **12:00（UTC+8）** 起止：开始日 12:00 才算开始，结束日 12:00 即结束（例如 1 号到 3 号 = 1 号 12:00 至 3 号 12:00）；开始=结束的单日事件按当天 12:00 至次日 12:00 处理。
 - 数据保存在插件根目录的 `roadmap.json`，不依赖图片识别。新赛季只需替换该文件，不需要改渲染代码；字段说明见 [`docs/maintenance.md`](docs/maintenance.md)。
 - 数据来源：[官方冬季赛季路线图（Steam 公告）](https://store.steampowered.com/news/app/1818450/view/1850460853003340)；中文名参考游戏社区常用术语。
 

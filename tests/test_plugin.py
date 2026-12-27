@@ -2617,6 +2617,60 @@ class RoadmapTests(unittest.TestCase):
         self.assertEqual(closed["active_count"], 0)
         self.assertIsNone(closed["next"])
 
+    def test_noon_boundaries_utc8(self):
+        cst = timezone(timedelta(hours=8))
+
+        def status_at(moment, title):
+            view = build_roadmap_view(self.payload, now=moment)
+            return next(
+                event["status"]
+                for month in view["months"]
+                for event in month["events"]
+                if event["title"] == title
+            )
+
+        title = "斯巴达克遭遇战"
+        self.assertEqual(
+            status_at(datetime(2026, 12, 2, 11, 59, tzinfo=cst), title),
+            "upcoming",
+        )
+        self.assertEqual(
+            status_at(datetime(2026, 12, 2, 12, 0, tzinfo=cst), title),
+            "active",
+        )
+        self.assertEqual(
+            status_at(datetime(2026, 12, 9, 11, 59, tzinfo=cst), title),
+            "active",
+        )
+        self.assertEqual(
+            status_at(datetime(2026, 12, 9, 12, 0, tzinfo=cst), title),
+            "past",
+        )
+
+        single = "独特事件"
+        self.assertEqual(
+            status_at(datetime(2027, 2, 3, 11, 59, tzinfo=cst), single),
+            "upcoming",
+        )
+        self.assertEqual(
+            status_at(datetime(2027, 2, 3, 12, 0, tzinfo=cst), single),
+            "active",
+        )
+        self.assertEqual(
+            status_at(datetime(2027, 2, 4, 11, 59, tzinfo=cst), single),
+            "active",
+        )
+        self.assertEqual(
+            status_at(datetime(2027, 2, 4, 12, 0, tzinfo=cst), single),
+            "past",
+        )
+        view = build_roadmap_view(
+            self.payload, now=datetime(2026, 12, 2, 12, 0, tzinfo=cst)
+        )
+        event = view["months"][0]["events"][0]
+        self.assertEqual(event["start_at"], "2026-12-02T12:00+08:00")
+        self.assertEqual(event["end_at"], "2026-12-09T12:00+08:00")
+
     def test_text_and_renderer(self):
         view = build_roadmap_view(self.payload, today=date(2026, 12, 2))
         text = format_roadmap_text(view)
@@ -2624,6 +2678,7 @@ class RoadmapTests(unittest.TestCase):
         self.assertIn("12.02 – 12.09", text)
         self.assertIn("斯巴达克遭遇战", text)
         self.assertIn("时间表可能调整", text)
+        self.assertIn("12:00", text)
         image = render_roadmap_card(view)
         self.assertIsNotNone(image)
         self.assertTrue(image.is_file())

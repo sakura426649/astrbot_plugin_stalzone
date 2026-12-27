@@ -4262,15 +4262,43 @@ ROADMAP_TONE_COLORS = {
 }
 
 
+ROADMAP_TIME_NOTE = "活动起止：开始日 12:00 – 结束日 12:00（UTC+8）"
+
+
+def _roadmap_event_window(
+    start: date_cls, end: date_cls
+) -> tuple[datetime, datetime]:
+    """Return [start 12:00, end 12:00) in UTC+8.
+
+    Roadmap dates mark noon boundaries: an event listed 1st–3rd starts at
+    12:00 on the 1st and ends at 12:00 on the 3rd. Same-day entries are
+    treated as a 24-hour event starting at noon so they can still be active.
+    """
+    start_dt = datetime.combine(start, time_cls(12, 0), tzinfo=CST)
+    end_dt = datetime.combine(end, time_cls(12, 0), tzinfo=CST)
+    if end_dt <= start_dt:
+        end_dt = start_dt + timedelta(days=1)
+    return start_dt, end_dt
+
+
 def build_roadmap_view(
     payload: dict[str, Any] | None,
     *,
     today: date_cls | None = None,
+    now: datetime | None = None,
 ) -> dict[str, Any]:
     """Normalize roadmap.json and compute active/upcoming/past states."""
     if not isinstance(payload, dict):
         return {"months": [], "active_count": 0}
-    current = today or datetime.now(CST).date()
+    if now is not None:
+        current_dt = now.astimezone(CST) if now.tzinfo else now.replace(tzinfo=CST)
+        current = current_dt.date()
+    elif today is not None:
+        current = today
+        current_dt = datetime.combine(today, time_cls(12, 0), tzinfo=CST)
+    else:
+        current_dt = datetime.now(CST)
+        current = current_dt.date()
     months: list[dict[str, Any]] = []
     events_flat: list[dict[str, Any]] = []
     for raw_month in payload.get("months") or []:
@@ -4287,9 +4315,10 @@ def build_roadmap_view(
                 continue
             if end < start:
                 start, end = end, start
-            if current < start:
+            start_dt, end_dt = _roadmap_event_window(start, end)
+            if current_dt < start_dt:
                 status = "upcoming"
-            elif current > end:
+            elif current_dt >= end_dt:
                 status = "past"
             else:
                 status = "active"
@@ -4304,6 +4333,8 @@ def build_roadmap_view(
                 "en": str(raw_event.get("en") or "").strip(),
                 "start": start.isoformat(),
                 "end": end.isoformat(),
+                "start_at": start_dt.isoformat(timespec="minutes"),
+                "end_at": end_dt.isoformat(timespec="minutes"),
                 "start_date": start,
                 "end_date": end,
                 "date_text": date_text,
@@ -4329,7 +4360,7 @@ def build_roadmap_view(
     upcoming = [
         event for event in events_flat if event["status"] == "upcoming"
     ]
-    upcoming.sort(key=lambda event: event["start_date"])
+    upcoming.sort(key=lambda event: event["start_at"])
     next_event = upcoming[0] if upcoming else None
     if not active and next_event is not None:
         next_event["badge"] = "下一场"
@@ -4349,6 +4380,7 @@ def build_roadmap_view(
         "updated_at": str(payload.get("updated_at") or "").strip(),
         "source": str(payload.get("source") or "").strip(),
         "note": str(payload.get("note") or "时间表可能调整").strip(),
+        "time_note": ROADMAP_TIME_NOTE,
         "period_text": period_text,
         "today": current,
         "today_text": current.strftime("%m.%d"),
@@ -4370,6 +4402,7 @@ def format_roadmap_text(view: dict[str, Any] | None) -> str:
         f"STALZONE · {view.get('title') or '赛季活动时间表'}",
         f"{view.get('season') or '凛冬之风'} · {view.get('period_text') or '—'}",
         f"今天 {view.get('today_text')} · 进行中 {int(view.get('active_count') or 0)} 项",
+        str(view.get("time_note") or ROADMAP_TIME_NOTE),
     ]
     if view.get("next_text") and view.get("next_text") != "—":
         lines.append(f"下一场：{view['next_text']}")

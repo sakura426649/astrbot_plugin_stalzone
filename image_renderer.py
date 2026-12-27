@@ -2628,6 +2628,7 @@ def render_roadmap_card(
     if view.get("period_text"):
         chips.append(str(view["period_text"]))
     chips.append(f"今天 {view.get('today_text') or '—'}")
+    chips.append("起止 12:00")
     chips.append(f"进行中 {int(view.get('active_count') or 0)}")
     next_event = view.get("next")
     if isinstance(next_event, dict) and next_event.get("start_date") is not None:
@@ -2759,7 +2760,7 @@ def render_roadmap_card(
     draw.text(
         (margin, height - 62),
         f"数据更新 {view.get('updated_at') or '—'} · "
-        f"{view.get('note') or '时间表可能调整'}",
+        f"{view.get('note') or '时间表可能调整'} · 起止 12:00（UTC+8）",
         font=note_font,
         fill=muted,
     )

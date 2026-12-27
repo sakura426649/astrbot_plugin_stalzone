@@ -7,7 +7,7 @@
 Auction · Emissions · Players · Clans · Items · Candidates · Season Pass
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.28.0-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.28.1-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -52,7 +52,7 @@ Real-time data comes from the official API. Credentials stay in AstrBot configur
 
 ## Season roadmap (clairvoyance)
 
-`/sz 千里眼` (also `roadmap`, `时间轴`, `clairvoyance`) renders a three-column season timeline. Events are color-coded (festival/limited, season-pass boost, anomalous surge, ranked/meltdown, story), and the card automatically marks `进行中` / `下一场` while dimming past events. The data lives in `roadmap.json`; a new season only needs a data refresh. Field reference: [`docs/maintenance.md`](docs/maintenance.md).
+`/sz 千里眼` (also `roadmap`, `时间轴`, `clairvoyance`) renders a three-column season timeline. Events are color-coded (festival/limited, season-pass boost, anomalous surge, ranked/meltdown, story), and the card automatically marks `进行中` / `下一场` while dimming past events. Event boundaries are **12:00 UTC+8**: a range such as 1st–3rd starts at 12:00 on the 1st and ends at 12:00 on the 3rd; same-day events last 24 hours from noon that day. The data lives in `roadmap.json`; a new season only needs a data refresh. Field reference: [`docs/maintenance.md`](docs/maintenance.md).
 
 Source: the official winter season roadmap on Steam; Chinese names follow community usage.
 

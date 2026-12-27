@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.28.1 - 2026-12-27
+
+### Fixed
+
+- `/sz 千里眼` now evaluates event status against noon UTC+8 boundaries instead of whole dates: a range such as 1st–3rd is upcoming before 12:00 on the 1st, active from 12:00 on the 1st until 12:00 on the 3rd, and past at/after 12:00 on the 3rd.
+- Same-day events (`start == end`) are treated as 24-hour events starting at 12:00 on that day. Event view data now exposes `start_at`/`end_at`, and the text/card explain the 12:00 boundary rule.
+
 ## 1.28.0 - 2026-12-25
 
 ### Added

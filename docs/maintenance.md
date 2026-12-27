@@ -75,11 +75,11 @@ https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=1818450&count=20
 
 1. 保留 `version`、`season`、`season_en`、`period` 和 `months` 结构。
 2. 每个月填入 `year`、`month`、`label`、`en` 和 `events`。
-3. 每个事件包含 `title`（中文）、`en`（官方英文名）、`start`/`end`（`YYYY-MM-DD`）和 `tone`（`default/green/cyan/blue/gold/orange/crimson/purple`）。单日事件让 `start` 与 `end` 相同。
+3. 每个事件包含 `title`（中文）、`en`（官方英文名）、`start`/`end`（`YYYY-MM-DD`）和 `tone`（`default/green/cyan/blue/gold/orange/crimson/purple`）。单日事件让 `start` 与 `end` 相同。所有事件按北京时间 **12:00** 起止：开始日 12:00 开始、结束日 12:00 结束；`start == end` 的单日事件按当天 12:00 到次日 12:00 持续 24 小时。
 4. `subtitle` 用于两行事件（例如「熔毁」下面的「博拉尔新节目」）。
 5. 更新 `updated_at` 和 `note`；运行 `pytest` 后重载插件即可。
 
-渲染时会按北京时间自动把事件标为 `进行中` / `下一场` / `已结束`，已结束的事件自动变灰。
+渲染时会按北京时间 12:00 的起止边界自动把事件标为 `进行中` / `下一场` / `已结束`，已结束的事件自动变灰。
 
 ## 4. 官方新增神器/物品
 
