@@ -3187,7 +3187,7 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("未查到关于「原子」的成交记录", text)
         self.assertNotIn("稀有", text)
 
-        dated = await collect(plugin, "/sz 拍卖 原子 6.11")
+        dated = await collect(plugin, "/sz 拍卖 原子 26.6.11")
         self.assertIn("截至 2026/6/11 未查到关于「原子」的成交记录", dated)
 
     async def test_premium_synonym_suggests_candidates(self):

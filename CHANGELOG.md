@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.29.1 - 2027-01-01
+
+### Fixed
+
+- Made the dated auction integration test use an explicit year (`26.6.11`) instead of relying on the current year, fixing the release workflow failure when the year rolled over to 2027.
+
 ## 1.29.0 - 2026-12-31
 
 ### Changed
