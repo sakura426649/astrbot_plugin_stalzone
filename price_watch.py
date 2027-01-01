@@ -200,8 +200,8 @@ def watch_query_summary(query: dict[str, Any]) -> str:
     parts = [str(query.get("item") or "")]
     quality = query.get("quality")
     if quality is not None:
-        parts.append(quality_label(int(quality)))
-    parts.append(f"+{int(query.get('level') or 0)}")
+        parts.append(f"{quality_label(int(quality))}及以上")
+    parts.append(f"+{int(query.get('level') or 0)}及以上")
     if query.get("mode") == "relative":
         target = f"低于中位 {int(query.get('relative_pct') or 0)}%"
         if query.get("cap"):
@@ -223,6 +223,13 @@ def watch_quality_short(quality: int | None) -> str:
         return "全部品质"
     # The quality column uses the quality name (独特/传奇), not its color (红/金).
     return QUALITY_NAMES.get(int(quality), ("品质", ""))[0]
+
+
+def watch_quality_min_label(quality: int | None) -> str:
+    """Display a quality threshold as a lower bound (e.g. 稀有及以上)."""
+    if quality is None:
+        return "全部品质"
+    return f"{watch_quality_short(quality)}及以上"
 
 
 def _safe_int(value: Any) -> int | None:
@@ -441,7 +448,7 @@ def build_watch_alert_view(
         "watermark": watermark,
         "accent": accent,
         "item_name": name,
-        "item_label": f"{short_name} +{level}",
+        "item_label": f"{short_name} +{level}｜{quality_short}",
         "short_name": short_name,
         "quality_color": quality_color,
         "quality_short": quality_short,
@@ -470,7 +477,7 @@ def format_watch_alert_text(view: dict[str, Any]) -> str:
     headline = str(view.get("title") or "神器价格提醒")
     lines = [
         f"STALZONE · {headline}",
-        f"{view.get('item_label')}｜{view.get('quality_short')}｜{view.get('region')}",
+        f"{view.get('item_label')}｜{view.get('region')}",
         f"当前价格：{int(view.get('price') or 0):,} 卢布",
         f"目标价：≤ {int(view.get('target') or 0):,} 卢布",
         f"{view.get('remaining')}",

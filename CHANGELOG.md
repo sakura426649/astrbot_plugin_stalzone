@@ -3,6 +3,15 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.29.0 - 2026-12-31
+
+### Changed
+
+- Artifact price watch (`/sz 关注`) now treats the configured quality and level as minimum bounds instead of exact matches. For example, `粉 +0` matches pink/red/gold-quality lots at level +0 or higher; both the quality and level filters are lower bounds and apply together.
+- Alerts show the actual matched level and quality (for example `原子 +12｜传奇`), including in the alert card. The creation pre-check uses the same lower-bound matching and reports the matched tier/quality.
+- Relative targets (`-N%`) now use the 3-day median for the matched lot's actual level and quality. Watch list/created labels display `及以上` for the minimum thresholds.
+- Existing saved subscriptions automatically adopt the new lower-bound semantics.
+
 ## 1.28.1 - 2026-12-27
 
 ### Fixed

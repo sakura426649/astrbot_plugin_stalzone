@@ -150,6 +150,31 @@ class WatchViewTests(unittest.TestCase):
         self.assertIn("7,800", format_watch_alert_text(view))
         self.assertIn("10 分钟", format_watch_alert_text(view))
 
+    def test_alert_view_shows_matched_level_and_quality(self):
+        match = {
+            "buyout": 7000,
+            "current": 7000,
+            "quality": 5,
+            "level": 12,
+            "amount": 1,
+            "remaining": "剩 1 小时",
+        }
+        view = build_watch_alert_view(
+            self.ITEM,
+            {"quality": 3, "level": 0},
+            match,
+            region="eu",
+            target=8000,
+            now=NOW,
+        )
+        self.assertEqual(view["quality"], 5)
+        self.assertEqual(view["level"], 12)
+        self.assertIn("+12", view["item_label"])
+        self.assertIn("传奇", view["item_label"])
+        text = format_watch_alert_text(view)
+        self.assertIn("+12", text)
+        self.assertIn("传奇", text)
+
     def test_alert_view_auction(self):
         match = {
             "buyout": 9000,

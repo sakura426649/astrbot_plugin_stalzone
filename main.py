@@ -183,6 +183,7 @@ try:  # Package import (normal AstrBot plugin loading).
         parse_watch_query,
         watch_lot_rows,
         watch_quality_color,
+        watch_quality_min_label,
         watch_quality_short,
         watch_query_summary,
     )
@@ -319,6 +320,7 @@ except ImportError:  # Direct execution / flat import fallback.
         parse_watch_query,
         watch_lot_rows,
         watch_quality_color,
+        watch_quality_min_label,
         watch_quality_short,
         watch_query_summary,
     )
@@ -346,7 +348,7 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-PLUGIN_VERSION = "1.28.1"
+PLUGIN_VERSION = "1.29.0"
 ARSENAL_CACHE_VERSION = 7
 PLUGIN_NAME = "astrbot_plugin_stalzone"
 PLUGIN_REPO = "sakura426649/astrbot_plugin_stalzone"
@@ -848,15 +850,16 @@ USAGE = {
     ),
     "watch": (
         "用法：/sz 关注 <神器> <品质> +等级 <目标价|-N%> [上限]\n"
-        "说明：关注神器价格；买断命中提醒后自动取消，竞拍命中只提醒\n"
+        "说明：关注神器价格；品质和等级均为最低下限（如 粉 +0 会匹配粉/红/金且 +0 及以上），命中提醒会显示实际等级和品质；买断命中提醒后自动取消，竞拍命中只提醒\n"
         "提示：官方拍卖 API 只返回上架满 10 分钟的挂单；游戏内更早可见，提醒会相应延迟\n"
         "参数：\n"
         "  神器   必填，中文名 / 英文名 / 神器ID\n"
-        "  品质   必填，白/绿/蓝/粉/红/金\n"
-        "  等级   必填，+0～+15\n"
-        "  目标价   必填，如 8000 / 3K / 3M / 3kk；或 -20% 表示低于近3天中位数20%\n"
+        "  品质   必填，最低品质：白/绿/蓝/粉/红/金\n"
+        "  等级   必填，最低等级：+0～+15\n"
+        "  目标价   必填，如 8000 / 3K / 3M / 3kk；或 -20% 表示低于同等级同品质近3天中位数20%\n"
         "  上限   可选，相对价模式下限制最高绝对价\n"
         "示例：\n"
+        "  /sz 关注 原子 粉 +0 8000\n"
         "  /sz 关注 原子 红 +15 3M\n"
         "  /sz 关注 原子 金 +15 -20%\n"
         "  /sz 关注 原子 金 +15 -20% 12000\n"
@@ -5048,13 +5051,21 @@ class StalzonePlugin(Star):
             target += f" ≈{int(resolved):,}"
         return target
 
+    @staticmethod
+    def _watch_matched_label(match: dict[str, Any]) -> str:
+        quality = match.get("quality")
+        quality_text = watch_quality_short(
+            int(quality) if quality is not None else None
+        )
+        return f"+{int(match.get('level') or 0)}｜{quality_text}"
+
     def _watch_target_label(self, sub: dict[str, Any]) -> str:
         quality = sub.get("quality")
         level = int(sub.get("level") or 0)
         parts = [self._watch_name(str(sub.get("item_id") or ""))]
         if quality is not None:
-            parts.append(quality_label(int(quality)))
-        parts.append(f"+{level}")
+            parts.append(f"{quality_label(int(quality))}及以上")
+        parts.append(f"+{level}及以上")
         parts.append(self._watch_target_text(sub))
         return "｜".join(parts)
 
@@ -5126,9 +5137,9 @@ class StalzonePlugin(Star):
                     "index": row["index"],
                     "item_id": item_id,
                     "item_name": item_name,
-                    "item_label": f"{item_name} +{level}",
+                    "item_label": f"{item_name} +{level}及以上",
                     "quality": quality,
-                    "quality_short": watch_quality_short(
+                    "quality_short": watch_quality_min_label(
                         int(quality) if quality is not None else None
                     ),
                     "quality_color": watch_quality_color(
@@ -5339,7 +5350,7 @@ class StalzonePlugin(Star):
             "badge": "已取消",
             "accent": "#FF7A5C",
             "region": str(sub.get("region") or self._region()).upper(),
-            "item_label": f"{self._watch_name(item_id)} +{int(sub.get('level') or 0)}",
+            "item_label": f"{self._watch_name(item_id)} +{int(sub.get('level') or 0)}及以上",
             "quality_color": watch_quality_color(
                 int(sub["quality"]) if sub.get("quality") is not None else None
             ),
@@ -5387,7 +5398,7 @@ class StalzonePlugin(Star):
             "badge": "已续期",
             "accent": "#54D6A1",
             "region": str(sub.get("region") or self._region()).upper(),
-            "item_label": f"{self._watch_name(item_id)} +{int(sub.get('level') or 0)}",
+            "item_label": f"{self._watch_name(item_id)} +{int(sub.get('level') or 0)}及以上",
             "quality_color": watch_quality_color(
                 int(sub["quality"]) if sub.get("quality") is not None else None
             ),
@@ -5485,7 +5496,8 @@ class StalzonePlugin(Star):
         if cap_error:
             return cap_error
         auction_alerts = self._cfg_bool("price_watch_auction_alerts", True)
-        medians_map: dict[int | None, int] = {}
+        now = datetime.now(timezone.utc)
+        medians_by_level: dict[int, dict[int | None, int]] = {}
         async with self._make_client() as client:
             try:
                 lots_payload = await client.get_auction_lots(item_id, limit=200)
@@ -5498,23 +5510,35 @@ class StalzonePlugin(Star):
                     exc,
                 )
                 return "暂时无法验证该神器的拍卖支持，请稍后再试。"
+            rows = watch_lot_rows(lots_payload, item_id)
             if query["mode"] == "relative":
                 try:
                     history = await client.get_auction_history(item_id, limit=200)
                 except StalzoneAPIError:
                     history = {}
-                cutoff = datetime.now(timezone.utc) - timedelta(days=3)
-                medians_map = history_medians(
-                    history, level, cutoff=cutoff, now=datetime.now(timezone.utc)
-                )
+                cutoff = now - timedelta(days=3)
+                needed_levels = {level}
+                for row in rows:
+                    if int(row.get("level") or 0) < level:
+                        continue
+                    if (
+                        quality is not None
+                        and int(row.get("quality") or 0) < int(quality)
+                    ):
+                        continue
+                    needed_levels.add(int(row.get("level") or 0))
+                for needed in needed_levels:
+                    medians_by_level[needed] = history_medians(
+                        history, needed, cutoff=cutoff, now=now
+                    )
+                base_medians = medians_by_level.get(level, {})
                 median = (
-                    medians_map.get(quality)
+                    base_medians.get(int(quality))
                     if quality is not None
-                    else medians_map.get(None)
-                )
+                    else base_medians.get(None)
+                ) or base_medians.get(None)
                 if not median:
                     return "该神器/等级暂无近 3 天成交中位数，请改用绝对价。"
-        now = datetime.now(timezone.utc)
         probe = {
             "quality": quality,
             "level": level,
@@ -5526,28 +5550,32 @@ class StalzonePlugin(Star):
         }
         current_buyouts, current_auctions = self._watch_matches(
             probe,
-            watch_lot_rows(lots_payload, item_id),
-            medians_map,
+            rows,
+            medians_by_level,
             now,
         )
         if current_buyouts:
             best = current_buyouts[0]
             return (
-                f"当前已有买断挂单 {int(best['price']):,} 卢布，"
+                f"当前已有买断挂单 {int(best['price']):,} 卢布"
+                f"（{self._watch_matched_label(best)}），"
                 f"已达到/低于目标价 {int(best['target']):,}；{best['remaining']}。{chr(10)}"
                 "无需创建关注；如果仍想等更低价格，请把目标价设在该挂单价以下。"
             )
         auction_note = ""
         if current_auctions:
             best = current_auctions[0]
+            match_label = self._watch_matched_label(best)
             if auction_alerts:
                 auction_note = (
-                    f"{chr(10)}注意：当前竞拍价 {int(best['price']):,} 已达到目标价，"
+                    f"{chr(10)}注意：当前竞拍价 {int(best['price']):,}"
+                    f"（{match_label}）已达到目标价，"
                     "关注已创建，下一轮会发竞拍提醒（不会自动取消关注）。"
                 )
             else:
                 auction_note = (
-                    f"{chr(10)}注意：当前竞拍价 {int(best['price']):,} 已达到目标价，"
+                    f"{chr(10)}注意：当前竞拍价 {int(best['price']):,}"
+                    f"（{match_label}）已达到目标价，"
                     "但竞拍提醒已在配置中关闭；当前只监控买断价。"
                 )
         # Re-check caps and insert under a lock.  The API pre-check above
@@ -5617,8 +5645,8 @@ class StalzonePlugin(Star):
         )
         created_view = {
             "updated": existing is not None,
-            "item_label": f"{self._watch_name(item_id)} +{level}",
-            "quality_short": watch_quality_short(
+            "item_label": f"{self._watch_name(item_id)} +{level}及以上",
+            "quality_short": watch_quality_min_label(
                 int(quality) if quality is not None else None
             ),
             "quality_color": watch_quality_color(
@@ -5662,11 +5690,11 @@ class StalzonePlugin(Star):
         self,
         sub: dict[str, Any],
         rows: list[dict[str, Any]],
-        medians: dict[int | None, int],
+        medians_by_level: dict[int, dict[int | None, int]],
         now: datetime,
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        quality_filter = sub.get("quality")
-        level_filter = int(sub.get("level") or 0)
+        quality_min = sub.get("quality")
+        level_min = int(sub.get("level") or 0)
         mode = str(sub.get("mode") or "absolute")
         threshold = int(sub.get("threshold") or 0)
         relative_pct = int(sub.get("relative_pct") or 0)
@@ -5675,10 +5703,11 @@ class StalzonePlugin(Star):
         buyouts: list[dict[str, Any]] = []
         auctions: list[dict[str, Any]] = []
         for row in rows:
-            if int(row.get("level") or 0) != level_filter:
+            row_level = int(row.get("level") or 0)
+            if row_level < level_min:
                 continue
             row_quality = int(row.get("quality") or 0)
-            if quality_filter is not None and row_quality != int(quality_filter):
+            if quality_min is not None and row_quality < int(quality_min):
                 continue
             end = row.get("end_dt")
             if not isinstance(end, datetime):
@@ -5687,9 +5716,12 @@ class StalzonePlugin(Star):
                 continue
             target = threshold
             if mode == "relative":
-                median = medians.get(row_quality)
+                level_medians = medians_by_level.get(row_level, {})
+                if not isinstance(level_medians, dict):
+                    level_medians = {}
+                median = level_medians.get(row_quality)
                 if median is None:
-                    median = medians.get(None)
+                    median = level_medians.get(None)
                 if not median:
                     continue
                 target = int(median * (100 - relative_pct) / 100)
@@ -5888,14 +5920,19 @@ class StalzonePlugin(Star):
             return changed
         # Median entries for artefacts nobody watches any more are dead
         # weight; prune them as the watch set rotates.
-        active_median_keys = {
-            (region, item_id, int(sub.get("level") or 0))
-            for (region, item_id), group_subs in groups.items()
-            for _key, sub in group_subs
-            if str(sub.get("mode") or "absolute") == "relative"
-        }
+        relative_min_levels: dict[tuple[str, str], set[int]] = {}
+        for (region, item_id), group_subs in groups.items():
+            for _key, sub in group_subs:
+                if str(sub.get("mode") or "absolute") == "relative":
+                    relative_min_levels.setdefault(
+                        (region, item_id), set()
+                    ).add(int(sub.get("level") or 0))
         for cache_key in list(self._watch_median_cache):
-            if cache_key not in active_median_keys:
+            region, item_id, cached_level = cache_key
+            minimums = relative_min_levels.get((region, item_id))
+            if not minimums or all(
+                cached_level < value for value in minimums
+            ):
                 self._watch_median_cache.pop(cache_key, None)
         keys = sorted(groups)
         try:
@@ -5960,12 +5997,29 @@ class StalzonePlugin(Star):
                                     exc,
                                 )
                                 continue
-                            relative_levels = {
-                                int(sub.get("level") or 0)
-                                for _key, sub in group_subs
-                                if sub.get("mode") == "relative"
-                            }
-                            medians_by_level: dict[int, dict[int | None, int]] = {}
+                            rows = watch_lot_rows(lots_payload, item_id)
+                            relative_levels: set[int] = set()
+                            for _key, sub in group_subs:
+                                if sub.get("mode") != "relative":
+                                    continue
+                                min_level = int(sub.get("level") or 0)
+                                min_quality = sub.get("quality")
+                                relative_levels.add(min_level)
+                                for row in rows:
+                                    if int(row.get("level") or 0) < min_level:
+                                        continue
+                                    if (
+                                        min_quality is not None
+                                        and int(row.get("quality") or 0)
+                                        < int(min_quality)
+                                    ):
+                                        continue
+                                    relative_levels.add(
+                                        int(row.get("level") or 0)
+                                    )
+                            medians_by_level: dict[
+                                int, dict[int | None, int]
+                            ] = {}
                             if relative_levels:
                                 medians_by_level = await self._watch_medians(
                                     client, region, item_id, relative_levels, now
@@ -5989,7 +6043,6 @@ class StalzonePlugin(Star):
                     exc,
                 )
                 continue
-            rows = watch_lot_rows(lots_payload, item_id)
             # Use a fresh timestamp: the API query and foreground wait may have
             # taken long enough that the tick-start timestamp would make
             # ``min_end`` and the alert's remaining-time text stale.
@@ -6001,19 +6054,19 @@ class StalzonePlugin(Star):
                 if self._watch_subs().get(key) is not sub:
                     continue
                 try:
-                    medians = medians_by_level.get(
-                        int(sub.get("level") or 0), {}
-                    )
                     buyouts, auctions = self._watch_matches(
-                        sub, rows, medians, checked_at
+                        sub, rows, medians_by_level, checked_at
                     )
                     if not self._cfg_bool("price_watch_auction_alerts", True):
                         auctions = []
-                    median = medians.get(
+                    base_medians = medians_by_level.get(
+                        int(sub.get("level") or 0), {}
+                    )
+                    median = base_medians.get(
                         int(sub["quality"])
                         if sub.get("quality") is not None
                         else None
-                    ) or medians.get(None)
+                    ) or base_medians.get(None)
                     if median:
                         sub["last_median"] = int(median)
                     sub["last_checked"] = checked_at.isoformat()

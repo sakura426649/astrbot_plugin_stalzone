@@ -7,7 +7,7 @@
 Auction · Emissions · Players · Clans · Items · Candidates · Season Pass
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.28.1-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.29.0-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -36,7 +36,7 @@ Real-time data comes from the official API. Credentials stay in AstrBot configur
 | Clan | Search by name, parenthesized tag, tag field or UUID; tags of any length, case-insensitive; clan list |
 | Item | 2,684 entries (2,415 from the official EXBO database plus 269 legacy supplements), 2,316 detail records (1,645 with official stats), 840 bundled common icons plus an optional 2,670-icon extension pack; `/sz 图标` returns just the icon image |
 | Artifact appraisal | `/sz 估价` estimates artifact prices from recent sales and active buyouts: if the official 200-row history has fewer than 10 matching quality/level samples, it merges the first page of the quality-specific SC CORE archive; min/max/median, P25/P75, current lowest active buyout, `+0`–`+15` level breakdown, quality split and a fair-buy line; artifacts only |
-| Price watch | `/sz 关注` alerts on artifact buyouts/auctions; a buyout hit alerts then cancels the task, an auction hit only alerts; absolute/relative thresholds and price caps; own entries pinned in the session list. The official API only exposes listings 10 minutes after creation, so alerts trail the in-game market by at least 10 minutes plus up to one polling interval |
+| Price watch | `/sz 关注` alerts on artifact buyouts/auctions; quality and level are minimum bounds (e.g. `粉 +0` matches pink/red/gold lots at +0 or higher) and alerts show the actual matched level/quality; a buyout hit alerts then cancels the task, an auction hit only alerts; absolute/relative thresholds and price caps; own entries pinned in the session list. The official API only exposes listings 10 minutes after creation, so alerts trail the in-game market by at least 10 minutes plus up to one polling interval |
 | Candidates | Two-column cards with index, quality-colored name, ID/category and icon; top 20 only; alias/rename ambiguity continues through the same candidate flow |
 | Name management | Alias add/list/remove and display-name rename; bot admins, QQ group owners and group admins may modify them; aliases are additive, old names are preserved as aliases, collisions are checked globally |
 | Balance | 172 official patch notes from 2023–2026 plus the full 2026-12-02 patch (armor, 10 mm ammo, weapons, artifacts, modules), extracted per item |
@@ -246,12 +246,12 @@ The official history endpoint returns at most **200 records per request**. The p
 
 ## Artifact price watch
 
-`/sz 关注 <artifact> <quality> +level <price|-N%> [cap]` watches artifact prices.
+`/sz 关注 <artifact> <quality> +level <price|-N%> [cap]` watches artifact prices. Quality and level are **minimum bounds**, not exact values: for example `粉 +0` matches rare-or-better (pink/red/gold) lots at +0 or higher, and alerts show the actual matched level and quality (e.g. `+12｜传奇` when a +12 legendary lot triggers a `粉 +0` watch).
 
 - **Official delay**: the auction API only exposes listings 10 minutes after they are created, while the game shows them earlier. Alerts therefore trail the in-game market by at least 10 minutes, plus up to one polling interval (three minutes by default); this is an official anti-flipping limit, not a missed check.
 - `8000`: alert when the buyout unit price is at most 8,000;
 - price abbreviations are accepted case-insensitively: `3K` = 3,000, `3M` / `3kk` = 3,000,000, plus `3,000,000`, `3 000 000` and `3.5M`;
-- `-20%`: alert when it is 20% below the 3-day median for the same level/quality;
+- `-20%`: alert when it is 20% below the 3-day median for the matched lot's actual level and quality;
 - `-20% 12000`: relative threshold with an absolute cap;
 - level and quality are required;
 - each user has at most 3 artifact types and 12 total subscriptions (quality/level variants each count; configurable), and each session at most 8 distinct artifacts; re-sending the same item updates the rule;

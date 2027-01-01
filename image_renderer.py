@@ -3424,7 +3424,7 @@ def render_watch_list_card(
                 draw.text(
                     (margin + 68, row_y + 16),
                     _fit_auction_name(
-                        draw, str(item.get("item_label") or ""), row_font, 420
+                        draw, str(item.get("item_label") or ""), row_font, 400
                     ),
                     font=row_font,
                     fill=quality_color,
@@ -3432,15 +3432,17 @@ def render_watch_list_card(
                 quality_short = str(item.get("quality_short") or "")
                 if quality_short and quality_short != "全部品质":
                     chip_w = int(quality_font.getlength(quality_short)) + 18
+                    chip_right = 600
+                    chip_left = chip_right - chip_w
                     draw.rounded_rectangle(
-                        (532, row_y + 23, 532 + chip_w, row_y + 53),
+                        (chip_left, row_y + 23, chip_right, row_y + 53),
                         radius=8,
                         fill="#0C1621",
                         outline=quality_color,
                         width=1,
                     )
                     draw.text(
-                        (541, row_y + 27),
+                        (chip_left + 9, row_y + 27),
                         quality_short,
                         font=quality_font,
                         fill=quality_color,
@@ -4516,7 +4518,7 @@ def render_help_card(
             "价格关注",
             "PRICE WATCH",
             "/sz 关注 <神器> <品质> +等级 <目标价>",
-            ["买断命中提醒后取消；竞拍只提醒", "官方限制：上架满 10 分钟才可见｜列表 /sz 关注列表"],
+            ["等级/品质为下限；买断命中后取消，竞拍只提醒", "上架满 10 分钟才可见｜列表 /sz 关注列表"],
             "#54D6A1",
         ),
         (

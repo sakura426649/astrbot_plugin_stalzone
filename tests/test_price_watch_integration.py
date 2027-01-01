@@ -661,6 +661,185 @@ class PriceWatchIntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsInstance(chain.components[0], FakeAt)
         self.assertEqual(chain.components[0].kwargs["qq"], "u1")
 
+    async def test_min_bounds_match_higher_level_and_quality(self):
+        plugin = self.make_plugin()
+        created = await plugin._handle_watch(
+            WatchEvent("/sz"), "wg53 粉 +0 8000"
+        )
+        self.assertIn("已创建关注", _text(created))
+        self.assertIn("及以上", _text(created))
+        sub_key = next(iter(plugin._watch_subs()))
+        sub = plugin._watch_subs()[sub_key]
+        self.assertEqual(sub["quality"], 3)
+        self.assertEqual(sub["level"], 0)
+        view = plugin._watch_list_view(WatchEvent("/sz"))
+        item = view["users"][0]["items"][0]
+        self.assertIn("原子", item["item_label"])
+        self.assertTrue(item["item_label"].endswith("+0及以上"))
+        self.assertEqual(item["quality_short"], "稀有及以上")
+
+        now = datetime.now(timezone.utc)
+        payload = {
+            "lots": [
+                {
+                    "amount": 1,
+                    "currentPrice": 6500,
+                    "buyoutPrice": 6500,
+                    "endTime": (now + timedelta(hours=2)).isoformat(),
+                    "additional": {"qlt": 3, "ptn": 0},
+                },
+                {
+                    "amount": 1,
+                    "currentPrice": 7000,
+                    "buyoutPrice": 7000,
+                    "endTime": (now + timedelta(hours=2)).isoformat(),
+                    "additional": {"qlt": 4, "ptn": 5},
+                },
+                {
+                    "amount": 1,
+                    "currentPrice": 7200,
+                    "buyoutPrice": 7200,
+                    "endTime": (now + timedelta(hours=2)).isoformat(),
+                    "additional": {"qlt": 5, "ptn": 15},
+                },
+                {
+                    "amount": 1,
+                    "currentPrice": 500,
+                    "buyoutPrice": 500,
+                    "endTime": (now + timedelta(hours=2)).isoformat(),
+                    "additional": {"qlt": 2, "ptn": 15},
+                },
+            ]
+        }
+        rows = watch_lot_rows(payload, "wg53")
+        probe = {
+            "quality": 3,
+            "level": 0,
+            "mode": "absolute",
+            "threshold": 8000,
+            "seen": {},
+        }
+        buyouts, _auctions = plugin._watch_matches(probe, rows, {}, now)
+        matched = {(match["quality"], match["level"]) for match in buyouts}
+        self.assertEqual(matched, {(3, 0), (4, 5), (5, 15)})
+
+        probe_level = {
+            "quality": 3,
+            "level": 5,
+            "mode": "absolute",
+            "threshold": 8000,
+            "seen": {},
+        }
+        buyouts, _auctions = plugin._watch_matches(
+            probe_level, rows, {}, now
+        )
+        self.assertEqual(
+            {(match["quality"], match["level"]) for match in buyouts},
+            {(4, 5), (5, 15)},
+        )
+
+        probe_quality = {
+            "quality": 4,
+            "level": 0,
+            "mode": "absolute",
+            "threshold": 8000,
+            "seen": {},
+        }
+        buyouts, _auctions = plugin._watch_matches(
+            probe_quality, rows, {}, now
+        )
+        self.assertEqual(
+            {(match["quality"], match["level"]) for match in buyouts},
+            {(4, 5), (5, 15)},
+        )
+
+    async def test_alert_reports_actual_matched_level_and_quality(self):
+        plugin = self.make_plugin()
+        await plugin._handle_watch(WatchEvent("/sz"), "wg53 粉 +0 8000")
+        now = datetime.now(timezone.utc)
+        WatchClient.lots = [
+            {
+                "amount": 1,
+                "currentPrice": 6900,
+                "buyoutPrice": 7000,
+                "startTime": "2026-11-11T00:00:00Z",
+                "endTime": (now + timedelta(hours=2)).isoformat(),
+                "additional": {"qlt": 5, "ptn": 12},
+            }
+        ]
+        calls = []
+
+        async def fake_alert(sub, item, match, *, extra, now):
+            calls.append(match)
+            return True
+
+        plugin._watch_send_alert = fake_alert  # type: ignore[assignment]
+        await plugin._watch_tick(force=True)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0]["quality"], 5)
+        self.assertEqual(calls[0]["level"], 12)
+        self.assertEqual(calls[0]["kind"], "buyout")
+        self.assertEqual(plugin._watch_subs(), {})
+
+        captured = []
+
+        async def fake_message(sub, text, image_path=None):
+            captured.append((text, image_path))
+            return True
+
+        plugin2 = self.make_plugin()
+        plugin2._watch_send_message = fake_message  # type: ignore[assignment]
+        sub = {"quality": 3, "level": 0, "region": "eu", "session": "s"}
+        item = {"id": "wg53", "zh": "原子", "en": "Atom"}
+        await plugin2._watch_send_alert(
+            sub, item, calls[0], extra=0, now=now
+        )
+        self.assertEqual(len(captured), 1)
+        text = captured[0][0]
+        self.assertIn("+12", text)
+        self.assertIn("传奇", text)
+
+    async def test_relative_min_bounds_use_row_level_and_quality_median(self):
+        plugin = self.make_plugin()
+        now = datetime.now(timezone.utc)
+        WatchClient.history = [
+            {
+                "amount": 1,
+                "price": 10000,
+                "time": (now - timedelta(days=1)).isoformat(),
+                "additional": {"qlt": 3, "ptn": 0},
+            },
+            {
+                "amount": 1,
+                "price": 10000,
+                "time": (now - timedelta(days=1)).isoformat(),
+                "additional": {"qlt": 4, "ptn": 5},
+            },
+        ]
+        created = await plugin._handle_watch(
+            WatchEvent("/sz"), "wg53 粉 +0 -20%"
+        )
+        self.assertIn("已创建关注", _text(created))
+        WatchClient.lots = [
+            {
+                "amount": 1,
+                "currentPrice": 7900,
+                "buyoutPrice": 7900,
+                "startTime": "2026-11-11T00:00:00Z",
+                "endTime": (now + timedelta(hours=2)).isoformat(),
+                "additional": {"qlt": 4, "ptn": 5},
+            }
+        ]
+        calls = []
+
+        async def fake_alert(sub, item, match, *, extra, now):
+            calls.append((match["quality"], match["level"], match["price"], match["target"]))
+            return True
+
+        plugin._watch_send_alert = fake_alert  # type: ignore[assignment]
+        await plugin._watch_tick(force=True)
+        self.assertEqual(calls, [(4, 5, 7900, 8000)])
+
     async def test_relative_threshold_uses_history_median(self):
         plugin = self.make_plugin()
         now = datetime.now(timezone.utc)
