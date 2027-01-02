@@ -43,6 +43,22 @@ class EffectGuideTests(unittest.TestCase):
             "火力压制": "suppression",
             "suppression": "suppression",
             "SUPPRESS": "suppression",
+            "辐射": "radiation",
+            "radiation": "radiation",
+            "高温感染": "thermo_infection",
+            "thermo-infection": "thermo_infection",
+            "生物感染": "bioinfection",
+            "bioinfection": "bioinfection",
+            "精神辐射": "psy_emissions",
+            "psy-emissions": "psy_emissions",
+            "霜冻": "frost",
+            "frost": "frost",
+            "停止效果": "stopping_power",
+            "stopping power": "stopping_power",
+            "醉酒": "intoxication",
+            "intoxication": "intoxication",
+            "超重": "overload",
+            "overload": "overload",
         }
         for query, key in cases.items():
             resolved_key, effect = resolve_effect(self.payload, query)
@@ -57,7 +73,12 @@ class EffectGuideTests(unittest.TestCase):
     def test_all_effects_have_expected_content(self):
         self.assertEqual(
             set(self.payload["effects"]),
-            {"bleeding", "poisoning", "burning", "suppression"},
+            {
+                "bleeding", "poisoning", "burning", "suppression",
+                "radiation", "thermo_infection", "bioinfection",
+                "psy_emissions", "frost", "stopping_power",
+                "intoxication", "overload",
+            },
         )
         texts = {}
         for key, effect in self.payload["effects"].items():
@@ -75,11 +96,29 @@ class EffectGuideTests(unittest.TestCase):
         self.assertIn("武器压制", texts["suppression"])
         self.assertIn("1.03", texts["suppression"])
         self.assertIn("142.5", texts["suppression"])
+        self.assertIn("未命中", texts["suppression"])
+        self.assertIn("停止效果", texts["suppression"])
+        self.assertIn("500", texts["radiation"])
+        self.assertIn("流血", texts["radiation"])
+        self.assertIn("燃烧", texts["thermo_infection"])
+        self.assertIn("中毒", texts["bioinfection"])
+        self.assertIn("精神辐射", texts["psy_emissions"])
+        self.assertIn("1 点", texts["frost"])
+        self.assertIn("稳定性", texts["stopping_power"])
+        self.assertIn("撕裂防护", texts["stopping_power"])
+        self.assertIn("200", texts["stopping_power"])
+        self.assertIn("视觉", texts["intoxication"])
+        self.assertIn("无法奔跑", texts["overload"])
 
     def test_usage_lists_all_recorded_effects(self):
         text = build_effect_usage(self.payload)
-        self.assertIn("目前记录 4 种可查效果", text)
-        for word in ("流血", "Bleeding", "bleeding", "中毒", "Poisoning", "燃烧", "Burning", "压制", "Suppression"):
+        self.assertIn("目前记录 12 种可查效果", text)
+        for word in (
+            "流血", "Bleeding", "bleeding", "中毒", "Poisoning",
+            "燃烧", "Burning", "压制", "Suppression", "辐射",
+            "高温感染", "生物感染", "精神辐射", "霜冻",
+            "停止效果", "醉酒", "超重",
+        ):
             self.assertIn(word, text)
         self.assertIn("/sz 效果 流血", text)
         self.assertIn("/sz effect poisoning", text)

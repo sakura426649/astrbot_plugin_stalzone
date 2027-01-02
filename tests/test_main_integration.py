@@ -2640,8 +2640,8 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
 
         usage = await collect(plugin, "/sz 效果")
         self.assertIn("用法：/sz 效果", usage)
-        self.assertIn("目前记录 4 种可查效果", usage)
-        for name in ("流血", "中毒", "燃烧", "压制"):
+        self.assertIn("目前记录 12 种可查效果", usage)
+        for name in ("流血", "中毒", "燃烧", "压制", "辐射", "停止效果", "超重"):
             self.assertIn(name, usage)
         self.assertIn("示例：", usage)
 

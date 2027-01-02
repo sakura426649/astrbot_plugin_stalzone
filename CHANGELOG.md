@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.31.0 - 2027-01-03
+
+### Added
+
+- Expanded `/sz 效果` from 4 to **12** official negative effects, with data-driven Chinese guide cards from `effects.json`:
+  - Infections: 辐射 `radiation`, 高温感染 `thermo-infection`, 生物感染 `bioinfection`, 精神辐射 `psy-emissions`, 霜冻 `frost` (sources, debuff ranges, 1–5 level protection thresholds, natural clearing and protection artifacts).
+  - 停止效果 `stopping power` (hit-triggered slow, formula, stability/laceration mitigation and penalties), 醉酒 `intoxication`, 超重 `overload` (5 overload stages).
+- Suppression card now clarifies that suppression only accumulates from near-miss bullets within 2.5 m or nearby explosions; direct hits trigger stopping power, which is reduced by armor/artifact Stability (stopping protection), not suppression.
+- `/sz 效果` usage card dynamically reflects all recorded effects (12 rows, Chinese/English names) and the dynamic count.
+
 ## 1.30.1 - 2027-01-02
 
 ### Fixed

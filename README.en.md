@@ -7,7 +7,7 @@
 Auction · Emissions · Players · Clans · Items · Candidates · Season Pass
 
 ![AstrBot](https://img.shields.io/badge/AstrBot-plugin-5865F2?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.30.1-22c55e?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.31.0-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-QQ%20%2F%20OneBot-F97316?style=flat-square)
 ![API](https://img.shields.io/badge/data-Official%20STALZONE%20API-0EA5E9?style=flat-square)
@@ -41,7 +41,7 @@ Real-time data comes from the official API. Credentials stay in AstrBot configur
 | Name management | Alias add/list/remove and display-name rename; bot admins, QQ group owners and group admins may modify them; aliases are additive, old names are preserved as aliases, collisions are checked globally |
 | Balance | 172 official patch notes from 2023–2026 plus the full 2026-12-02 patch (armor, 10 mm ammo, weapons, artifacts, modules), extracted per item |
 | Season roadmap | `/sz 千里眼` / `roadmap` / `时间轴` sends a three-column season timeline (Dec/Jan/Feb) with color-coded event types, active/next markers, and the current date/season range; update `roadmap.json` for a new season |
-| Effect guides | `/sz 效果` / `effect` sends Chinese guide cards for bleeding, poisoning, burning and suppression, including official formulas, threshold tables, stat penalties and examples |
+| Effect guides | `/sz 效果` / `effect` sends Chinese guide cards for 12 effects: bleeding, poisoning, burning, suppression, radiation, thermo-infection, bioinfection, psy-emissions, frost, stopping power, intoxication and overload, including official formulas, threshold tables and penalties |
 | Season Pass | Local XP/level prediction aligned to the Wednesday 12:00 reset; groups final levels by overload total (deducted up to 15/day), today’s task completion, and dynamic current-week ranges. Reward chains show `15 tier (3 levels) + 45 tier (5 levels)`; claimed tiers are greyed out with a checkmark and are not added again |
 | Not found | A query-specific card repeats the name/ID and region, with a short correction hint |
 
@@ -59,9 +59,11 @@ Source: the official winter season roadmap on Steam; Chinese names follow commun
 
 ## Negative effect guides
 
-`/sz 效果` (also `effect`, `effects`, `debuff`, `负面效果`, `状态效果`) sends a Chinese guide card for one of four official negative effects: 流血 (`bleeding`), 中毒 (`poisoning`), 燃烧 (`burning`) and 压制 (`suppression`). Each card covers the official formula, accumulation/decay rules, threshold tables, stat penalties and examples. Content lives in `effects.json`; missing arguments return the unified usage card, which dynamically lists every recorded queryable effect with its accepted Chinese/English names and aliases; unknown names list the supported effects.
+`/sz 效果` (also `effect`, `effects`, `debuff`, `负面效果`, `状态效果`) sends a Chinese guide card for the official negative effects: 流血 (`bleeding`), 中毒 (`poisoning`), 燃烧 (`burning`), 压制 (`suppression`), 辐射 (`radiation`), 高温感染 (`thermo-infection`), 生物感染 (`bioinfection`), 精神辐射 (`psy-emissions`), 霜冻 (`frost`), 停止效果 (`stopping power`), 醉酒 (`intoxication`) and 超重 (`overload`). Each card covers formulas, accumulation/decay rules, threshold tables, penalties and examples. Content lives in `effects.json`; missing arguments return the unified usage card, which dynamically lists every recorded queryable effect; unknown names list the supported effects.
 
-Sources: official Steam announcements — [bleeding](https://store.steampowered.com/news/app/1818450/view/759584383806996543?l=schinese), [poisoning / burning / suppression](https://store.steampowered.com/news/app/1818450/view/708910525152494678?l=schinese).
+The suppression card notes that it only accumulates on near-miss bullets/explosions; direct hits trigger stopping power, which is reduced by armor/artifact Stability (stopping protection), not suppression.
+
+Sources: official Steam announcements — [bleeding](https://store.steampowered.com/news/app/1818450/view/759584383806996543?l=schinese), [poisoning / burning / suppression](https://store.steampowered.com/news/app/1818450/view/708910525152494678?l=schinese), [character characteristics / infections / intoxication / overload](https://store.steampowered.com/news/app/1818450/view/511859650391442574?l=schinese); stopping power: [official Reddit article](https://www.reddit.com/r/stalzone/wiki/2026/articles/stopping-power/).
 
 ## Quick start
 
@@ -90,7 +92,7 @@ Sources: official Steam announcements — [bleeding](https://store.steampowered.
 | `/sz 拍卖历史 <item> [page] [quality] [region]` | No page: latest 200 official records; with page: third-party archive; optional quality filter; region is last | `/sz 拍卖历史 原子 红 eu`；`/sz 拍卖历史 KS-12 2 eu` |
 | `/sz 军械库` / `/sz arsenal` | Arsenal buy-list image with daily limits and 10K reputation cost; background refresh can be set to every N hours, daily at an hour, or off | `/sz 军械库` |
 | `/sz 千里眼` / `/sz roadmap` | Season roadmap timeline with active/next markers | `/sz 千里眼` |
-| `/sz 效果` / `/sz effect <bleeding/poisoning/burning/suppression>` | Chinese negative-effect guide card | `/sz 效果 流血`；`/sz effect poisoning` |
+| `/sz 效果` / `/sz effect <effect>` | Chinese negative-effect guide card (12 effects, Chinese/English names) | `/sz 效果 辐射`；`/sz effect poisoning` |
 | `/sz emission [region]` | Time since the last emission and current status |
 | `/sz 超时设置 <seconds>` | Change the API request timeout (5–60s) and save it to `api_timeout`; admin/group owner/manager only |
 | `/sz 风暴订阅 [cancel/status]` | One-shot subscription to the next storm (group mention, private DM) |

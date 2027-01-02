@@ -78,12 +78,9 @@ def build_effect_usage(payload: dict[str, Any] | None) -> str:
         if not title and not en:
             continue
         names: list[str] = []
-        for value in [title, en.lower(), *(effect.get("aliases") or [])]:
+        for value in [title, en.lower()]:
             text = _normalize(value)
-            if value is None:
-                continue
-            # Keep original spelling for display while removing duplicates.
-            shown = str(value).strip()
+            shown = str(value or "").strip()
             if not shown or any(_normalize(existing) == text for existing in names):
                 continue
             names.append(shown)
@@ -91,15 +88,16 @@ def build_effect_usage(payload: dict[str, Any] | None) -> str:
         rows.append(
             f"  {label}    可填：{' / '.join(names)}"
         )
-        if index % 2 == 0:
-            examples.append(f"  /sz 效果 {title or en}")
-        else:
-            examples.append(f"  /sz effect {(en or title).lower()}")
+        if len(examples) < 4:
+            if index % 2 == 0:
+                examples.append(f"  /sz 效果 {title or en}")
+            else:
+                examples.append(f"  /sz effect {(en or title).lower()}")
     lines = [
         "用法：/sz 效果 <效果名> 或 /sz effect <effect>",
         f"说明：查看官方负面效果的中文说明、计算公式、等级阈值与属性惩罚；目前记录 {len(rows)} 种可查效果",
         "参数：",
-        "  效果名    必填；可填下方任一效果的中文名、英文名或别名",
+        "  效果名    必填；可填下方任一效果的中文名或英文名",
         *rows,
         "示例：",
         *examples,
