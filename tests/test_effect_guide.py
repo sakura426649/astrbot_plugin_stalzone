@@ -65,6 +65,8 @@ class EffectGuideTests(unittest.TestCase):
             texts[key] = format_effect_text(view)
         self.assertIn("总子弹抗性", texts["bleeding"])
         self.assertIn("活力", texts["bleeding"])
+        self.assertIn("流血防护（Bleeding protection）", texts["bleeding"])
+        self.assertIn("流血抗性（Bleeding resistance）", texts["bleeding"])
         self.assertIn("1500", texts["bleeding"])
         self.assertIn("150", texts["poisoning"])
         self.assertIn("化学伤害", texts["poisoning"])

@@ -3,6 +3,15 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.30.1 - 2027-01-02
+
+### Fixed
+
+- Clarified the bleeding guide card to distinguish the two official stats:
+  - 流血防护（Bleeding protection）reduces the bleeding points added by the formula `(1 - 流血防护 / 100)`, so 100% prevents bleeding accumulation and higher levels.
+  - 流血抗性（Bleeding resistance）only reduces the damage over time of the bleeding effect; it does not reduce bleeding points or the regeneration/healing debuffs. At 100%, tick damage is 0 but existing debuffs remain.
+- The official English card mixed these two terms in one bullet; the Chinese card now explains them separately without the apparent contradiction.
+
 ## 1.30.0 - 2027-01-02
 
 ### Added
