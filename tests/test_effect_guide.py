@@ -107,6 +107,8 @@ class EffectGuideTests(unittest.TestCase):
         self.assertIn("稳定性", texts["stopping_power"])
         self.assertIn("撕裂防护", texts["stopping_power"])
         self.assertIn("200", texts["stopping_power"])
+        self.assertIn("实际造成的伤害", texts["stopping_power"])
+        self.assertIn("头部/肢体倍率", texts["stopping_power"])
         self.assertIn("视觉", texts["intoxication"])
         self.assertIn("无法奔跑", texts["overload"])
 

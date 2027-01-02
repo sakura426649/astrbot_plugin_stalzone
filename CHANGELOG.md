@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.31.1 - 2027-01-03
+
+### Fixed
+
+- Updated the stopping power guide note: stopping power is based on the actual hit damage, which already includes the weapon's own headshot/limb multipliers and armor plate/Polyhedron mitigation. The `×1.4` in the official example is the standard headshot multiplier; weapons with a custom headshot multiplier use their actual multiplier.
+
 ## 1.31.0 - 2027-01-03
 
 ### Added
