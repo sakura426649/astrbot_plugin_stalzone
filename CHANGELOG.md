@@ -3,6 +3,18 @@
 All notable changes to this project are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.30.0 - 2027-01-02
+
+### Added
+
+- New `/sz 效果 <效果名>` / `/sz effect <effect>` command with aliases `effects`, `debuff`, `负面效果`, `状态效果`. Supported effects and English aliases:
+  - 流血 / bleeding / bleed
+  - 中毒 / poisoning / poison
+  - 燃烧 / burning / burn
+  - 压制 / suppression / suppress
+- Four data-driven Chinese guide cards (`effects.json`) rendered by `render_effect_card`: official formulas, accumulation/decay rules, threshold tables, stat penalties and examples from the official Steam announcements. Alerts show the card in image mode and a structured text fallback in text mode.
+- Missing effect names return the unified usage card, which dynamically lists every effect currently recorded in `effects.json` (Chinese name, English name and accepted aliases); unknown names list the supported effects.
+
 ## 1.29.1 - 2027-01-01
 
 ### Fixed

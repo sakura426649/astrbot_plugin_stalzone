@@ -70,6 +70,13 @@ try:  # Package import (normal AstrBot plugin loading).
     )
     from .balance_history import BalanceHistory
     from .command_parser import parse_command
+    from .effect_guide import (
+        build_effect_usage,
+        build_effect_view,
+        effect_names_text,
+        format_effect_text,
+        resolve_effect,
+    )
     from .season_pass import SeasonPassError, calculate, parse_arguments
     from .formatters import (
         CST,
@@ -129,6 +136,7 @@ try:  # Package import (normal AstrBot plugin loading).
         faction_icon_path,
         render_candidate_card,
         render_emission_alert_card,
+        render_effect_card,
         render_emission_card,
         render_help_card,
         render_notice_card,
@@ -207,6 +215,13 @@ except ImportError:  # Direct execution / flat import fallback.
     )
     from balance_history import BalanceHistory  # type: ignore[no-redef]
     from command_parser import parse_command  # type: ignore[no-redef]
+    from effect_guide import (  # type: ignore[no-redef]
+        build_effect_usage,
+        build_effect_view,
+        effect_names_text,
+        format_effect_text,
+        resolve_effect,
+    )
     from season_pass import SeasonPassError, calculate, parse_arguments  # type: ignore[no-redef]
     from formatters import (  # type: ignore[no-redef]
         CST,
@@ -266,6 +281,7 @@ except ImportError:  # Direct execution / flat import fallback.
         render_candidate_card,
         render_diag_card,
         render_emission_alert_card,
+        render_effect_card,
         render_emission_card,
         render_help_card,
         render_notice_card,
@@ -348,7 +364,7 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-PLUGIN_VERSION = "1.29.1"
+PLUGIN_VERSION = "1.30.0"
 ARSENAL_CACHE_VERSION = 7
 PLUGIN_NAME = "astrbot_plugin_stalzone"
 PLUGIN_REPO = "sakura426649/astrbot_plugin_stalzone"
@@ -581,6 +597,7 @@ IMAGE_COMMANDS = {
     "diag",
     "arsenal",
     "roadmap",
+    "effect",
     "appraisal",
     "watch",
     "watch_list",
@@ -610,6 +627,7 @@ class PluginReply:
     watch_created_view: dict[str, Any] | None = None
     watch_action_view: dict[str, Any] | None = None
     roadmap_view: dict[str, Any] | None = None
+    effect_view: dict[str, Any] | None = None
     faction: str | None = None
     sub: str | None = None
 
@@ -1070,6 +1088,17 @@ USAGE = {
         "  /sz 超时设置 30\n"
         "  /sz 超时设置 20"
     ),
+    "effect": (
+        "用法：/sz 效果 <效果名> 或 /sz effect <effect>\n"
+        "说明：查看官方负面效果的中文说明、计算公式、等级阈值与属性惩罚\n"
+        "参数：\n"
+        "  效果名   必填：流血 / bleeding、中毒 / poisoning、燃烧 / burning、压制 / suppression\n"
+        "示例：\n"
+        "  /sz 效果 流血\n"
+        "  /sz effect poisoning\n"
+        "  /sz 效果 燃烧\n"
+        "  /sz effect suppression"
+    ),
 }
 
 USAGE_META = {
@@ -1093,6 +1122,7 @@ USAGE_META = {
     "auction_mode": ("拍卖显示模式", "DISPLAY MODE", "#FFB454"),
     "auto_update": ("自动更新设置", "AUTO UPDATE", "#54D6A1"),
     "api_timeout": ("API 超时设置", "API TIMEOUT", "#54D6A1"),
+    "effect": ("负面效果说明", "EFFECT GUIDE", "#FF6B6B"),
 }
 
 
@@ -1148,6 +1178,7 @@ class StalzonePlugin(Star):
         self._item_db_sync_task: asyncio.Task | None = None
         self._arsenal_items_path = Path(__file__).with_name("arsenal_items.json")
         self._roadmap_path = Path(__file__).with_name("roadmap.json")
+        self._effects_path = Path(__file__).with_name("effects.json")
         self._font_settings_marker = data_dir / "font_render_settings.txt"
         self._font_render_signature = ""
         self._font_preview_apis_registered = False
@@ -3989,6 +4020,23 @@ class StalzonePlugin(Star):
             sub="roadmap",
         )
 
+    async def _handle_effect(self, argument: str) -> PluginReply | str:
+        payload = load_json(self._effects_path, {})
+        _key, effect = resolve_effect(payload, argument)
+        if not effect:
+            names = effect_names_text(payload)
+            message = f"未找到效果「{self._display_query(argument)}」。"
+            if names:
+                message += f"\n支持：{names}。"
+            message += "\n用法：/sz 效果 <效果名> 或 /sz effect <effect>"
+            return message
+        view = build_effect_view(payload, effect)
+        return PluginReply(
+            format_effect_text(view),
+            effect_view=view,
+            sub="effect",
+        )
+
     def _cache_get(self, key: str) -> Any:
         item = self._api_cache.get(key)
         if item is None:
@@ -4120,27 +4168,29 @@ class StalzonePlugin(Star):
                     pass
             return result
 
-    def _usage_cache_path(self, key: str) -> Path:
-        digest = hashlib.sha1(
-            "|".join(
-                [
-                    PLUGIN_VERSION,
-                    key,
-                    str(self._cfg("font_path", "") or ""),
-                    str(self._hide_creator_watermark()),
-                    card_background_stamp(),
-                    self._font_cache_signature(),
-                ]
-            ).encode("utf-8")
-        ).hexdigest()[:10]
+    def _usage_cache_path(self, key: str, text: str | None = None) -> Path:
+        parts = [
+            PLUGIN_VERSION,
+            key,
+            str(self._cfg("font_path", "") or ""),
+            str(self._hide_creator_watermark()),
+            card_background_stamp(),
+            self._font_cache_signature(),
+        ]
+        if text is not None:
+            parts.append(hashlib.sha1(text.encode("utf-8")).hexdigest()[:10])
+        digest = hashlib.sha1("|".join(parts).encode("utf-8")).hexdigest()[:10]
         return self._cache_dir() / "usage" / f"usage_{key}_{digest}.png"
 
-    async def _usage_image(self, key: str) -> Path | None:
+    async def _usage_image(
+        self, key: str, text: str | None = None
+    ) -> Path | None:
         if self._render_mode() == "text" or key not in USAGE:
             return None
+        content = text if text is not None else USAGE[key]
         self._sync_render_config()
         try:
-            cache = self._usage_cache_path(key)
+            cache = self._usage_cache_path(key, text)
         except Exception:
             logger.exception("STALZONE usage cache path failed")
             return None
@@ -4164,7 +4214,7 @@ class StalzonePlugin(Star):
                 cache.parent.mkdir(parents=True, exist_ok=True)
                 result = await asyncio.to_thread(
                     render_usage_card,
-                    USAGE[key],
+                    content,
                     title=title,
                     code=code,
                     accent=accent,
@@ -4184,9 +4234,11 @@ class StalzonePlugin(Star):
                     pass
             return result
 
-    async def _usage_reply(self, event: Any, key: str) -> Any:
+    async def _usage_reply(
+        self, event: Any, key: str, text: str | None = None
+    ) -> Any:
         """Return the command-guide image, falling back to the text block."""
-        image = await self._usage_image(key)
+        image = await self._usage_image(key, text)
         if image is not None:
             try:
                 if AstrImage is not None and callable(
@@ -4198,7 +4250,7 @@ class StalzonePlugin(Star):
                     return event.image_result(str(image))
             except Exception:
                 logger.exception("STALZONE usage image send failed; using text")
-        return event.plain_result(USAGE[key])
+        return event.plain_result(text or USAGE[key])
 
     def _llm_enabled(self) -> bool:
         value = self._cfg("llm_tools_enabled", True)
@@ -4723,6 +4775,7 @@ class StalzonePlugin(Star):
         watch_created_view: dict[str, Any] | None = None,
         watch_action_view: dict[str, Any] | None = None,
         roadmap_view: dict[str, Any] | None = None,
+        effect_view: dict[str, Any] | None = None,
     ) -> Path | None:
         if sub == "icon":
             return await self._fetch_icon(icon_url)
@@ -4734,7 +4787,13 @@ class StalzonePlugin(Star):
             if icon_path is None and faction:
                 icon_path = faction_icon_path(faction)
             font_path = str(self._cfg("font_path", "") or "").strip() or None
-            if sub == "roadmap" and roadmap_view:
+            if sub == "effect" and effect_view:
+                path = await asyncio.to_thread(
+                    render_effect_card,
+                    effect_view,
+                    font_path=font_path,
+                )
+            elif sub == "roadmap" and roadmap_view:
                 path = await asyncio.to_thread(
                     render_roadmap_card,
                     roadmap_view,
@@ -7763,6 +7822,7 @@ class StalzonePlugin(Star):
             "pass",
             "arsenal",
             "roadmap",
+            "effect",
             "watch",
             "watch_list",
             "watch_cancel",
@@ -7817,6 +7877,13 @@ class StalzonePlugin(Star):
             coro = self._handle_arsenal()
         elif sub == "roadmap":
             coro = self._handle_roadmap()
+        elif sub == "effect":
+            if not arg:
+                payload = load_json(self._effects_path, {})
+                usage_text = build_effect_usage(payload) or USAGE["effect"]
+                yield await self._usage_reply(event, "effect", usage_text)
+                return
+            coro = self._handle_effect(arg)
         elif sub == "auction":
             if not arg:
                 yield await self._usage_reply(event, "auction")
@@ -7925,6 +7992,7 @@ class StalzonePlugin(Star):
         watch_created_view = None
         watch_action_view = None
         roadmap_view = None
+        effect_view = None
         faction = None
         render_sub = sub
         try:
@@ -7947,6 +8015,7 @@ class StalzonePlugin(Star):
                 watch_created_view = result.watch_created_view
                 watch_action_view = result.watch_action_view
                 roadmap_view = result.roadmap_view
+                effect_view = result.effect_view
                 faction = result.faction
                 if result.sub:
                     render_sub = result.sub
@@ -7998,6 +8067,7 @@ class StalzonePlugin(Star):
             watch_created_view,
             watch_action_view,
             roadmap_view,
+            effect_view,
         )
         if image is not None:
             try:

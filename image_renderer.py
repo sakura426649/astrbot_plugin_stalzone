@@ -2542,6 +2542,314 @@ ROADMAP_TONE_COLORS = {
 }
 
 
+def render_effect_card(
+    view: dict[str, Any] | None,
+    *,
+    font_path: str | None = None,
+    width: int = 1280,
+) -> Path | None:
+    """Render a Chinese negative-effect guide card from effects.json."""
+    if (
+        Image is None
+        or ImageDraw is None
+        or ImageFont is None
+        or not isinstance(view, dict)
+        or not str(view.get("title") or "").strip()
+    ):
+        return None
+    font_file = find_cjk_font(font_path)
+    if font_file is None:
+        return None
+    display_file = _find_display_font(font_path) or font_file
+    mono_file = find_mono_font(font_path) or font_file
+    try:
+        eyebrow_font = _load_font(str(mono_file), 13)
+        title_font = _load_font(str(display_file), 54)
+        subtitle_font = _load_font(str(font_file), 18)
+        tag_font = _load_font(str(font_file), 16)
+        summary_font = _load_font(str(font_file), 21)
+        section_font = _load_font(str(font_file), 24)
+        body_font = _load_font(str(font_file), 19)
+        bullet_font = _load_font(str(font_file), 19)
+        formula_label_font = _load_font(str(font_file), 15)
+        formula_font = _load_font(str(font_file), 20)
+        note_font = _load_font(str(font_file), 16)
+        table_head_font = _load_font(str(font_file), 16)
+        table_cell_font = _load_font(str(font_file), 17)
+        footer_font = _load_font(str(font_file), 13)
+    except Exception:
+        return None
+
+    margin = 56
+    content_w = width - margin * 2
+    accent = str(view.get("accent") or "#FF6B6B")
+    body = "#E7EDF5"
+    muted = "#8FA2B8"
+    faint = "#536778"
+    panel = "#0A131D"
+    border = "#26384A"
+    ops: list[tuple[Any, ...]] = []
+
+    def add_text(x: int, y: int, value: Any, font: Any, fill: str) -> None:
+        ops.append(("text", int(x), int(y), str(value), font, fill))
+
+    def wrap(value: Any, font: Any, max_width: int) -> list[str]:
+        return _wrap(str(value or ""), font, max_width)
+
+    # Header
+    ops.append(("rect", margin, 54, margin + 6, 128, accent, None, 3, 0))
+    add_text(margin + 22, 30, "STALZONE / EFFECT GUIDE", eyebrow_font, "#9DB3C8")
+    title = str(view.get("title") or "").strip()
+    add_text(margin + 22, 50, title, title_font, body)
+    en = str(view.get("en") or "").strip()
+    if en:
+        pill_w = int(tag_font.getlength(en)) + 32
+        pill_x = width - margin - pill_w
+        ops.append(
+            ("rect", pill_x, 48, pill_x + pill_w, 84, "#0C1621", accent, 18, 2)
+        )
+        add_text(pill_x + 16, 55, en, tag_font, accent)
+    subtitle = str(view.get("tag") or "").strip()
+    if subtitle:
+        add_text(margin + 24, 120, subtitle, subtitle_font, muted)
+
+    y = 160
+    summary = str(view.get("summary") or "").strip()
+    if summary:
+        for line in wrap(summary, summary_font, content_w):
+            add_text(margin, y, line, summary_font, "#D7E2EE")
+            y += 31
+        y += 8
+    ops.append(("line", margin, y, width - margin, y, border, 1))
+    y += 24
+
+    for section in view.get("sections") or []:
+        if not isinstance(section, dict):
+            continue
+        section_title = str(section.get("title") or "").strip()
+        if section_title:
+            ops.append(
+                ("rect", margin, y + 3, margin + 4, y + 29, accent, None, 2, 0)
+            )
+            add_text(margin + 16, y, section_title, section_font, accent)
+            y += 42
+        kind = str(section.get("kind") or "text")
+        if kind == "bullets":
+            for item in section.get("items") or []:
+                item_text = str(item or "").strip()
+                if not item_text:
+                    continue
+                add_text(margin + 4, y, "•", bullet_font, accent)
+                for line in wrap(item_text, bullet_font, content_w - 30):
+                    add_text(margin + 28, y, line, bullet_font, body)
+                    y += 28
+                y += 8
+            y += 4
+        elif kind == "formula":
+            for item in section.get("items") or []:
+                if not isinstance(item, dict):
+                    continue
+                label = str(item.get("label") or "").strip()
+                formula = str(item.get("formula") or "").strip()
+                note = str(item.get("note") or "").strip()
+                if label:
+                    add_text(margin + 4, y, label, formula_label_font, muted)
+                    y += 24
+                if formula:
+                    lines = wrap(formula, formula_font, content_w - 40)
+                    box_h = len(lines) * 30 + 24
+                    ops.append(
+                        (
+                            "rect",
+                            margin,
+                            y,
+                            margin + content_w,
+                            y + box_h,
+                            panel,
+                            border,
+                            10,
+                            1,
+                        )
+                    )
+                    ops.append(
+                        (
+                            "rect",
+                            margin,
+                            y + 8,
+                            margin + 3,
+                            y + box_h - 8,
+                            accent,
+                            None,
+                            1,
+                            0,
+                        )
+                    )
+                    fy = y + 12
+                    for line in lines:
+                        add_text(margin + 18, fy, line, formula_font, body)
+                        fy += 30
+                    y += box_h + 8
+                if note:
+                    for line in wrap(note, note_font, content_w - 34):
+                        add_text(margin + 4, y, line, note_font, muted)
+                        y += 23
+                    y += 4
+                y += 8
+            y += 2
+        elif kind == "table":
+            columns = [str(col) for col in (section.get("columns") or [])]
+            rows = [
+                [str(cell) for cell in row]
+                for row in (section.get("rows") or [])
+            ]
+            if columns:
+                ncol = len(columns)
+                widths: list[float] = []
+                for index, col in enumerate(columns):
+                    width_value = int(table_head_font.getlength(col)) + 28
+                    for row in rows:
+                        if index < len(row):
+                            width_value = max(
+                                width_value,
+                                int(table_cell_font.getlength(row[index])) + 28,
+                            )
+                    widths.append(float(width_value))
+                total = sum(widths)
+                if total < content_w:
+                    extra = content_w - total
+                    widths = [
+                        item + extra * (item / total) for item in widths
+                    ]
+                elif total > content_w:
+                    scale = content_w / total
+                    widths = [item * scale for item in widths]
+                head_h = 40
+                row_h = 42
+                table_h = head_h + len(rows) * row_h
+                ops.append(
+                    (
+                        "rect",
+                        margin,
+                        y,
+                        margin + content_w,
+                        y + table_h,
+                        panel,
+                        border,
+                        12,
+                        1,
+                    )
+                )
+                cx = float(margin)
+                for index, col in enumerate(columns):
+                    add_text(int(cx + 14), y + 10, col, table_head_font, accent)
+                    cx += widths[index]
+                ops.append(
+                    (
+                        "line",
+                        margin + 1,
+                        y + head_h,
+                        margin + content_w - 1,
+                        y + head_h,
+                        border,
+                        1,
+                    )
+                )
+                for row_index, row in enumerate(rows):
+                    ry = y + head_h + row_index * row_h
+                    cx = float(margin)
+                    for index in range(ncol):
+                        value = row[index] if index < len(row) else ""
+                        add_text(int(cx + 14), ry + 10, value, table_cell_font, body)
+                        cx += widths[index]
+                    if row_index + 1 < len(rows):
+                        ops.append(
+                            (
+                                "line",
+                                margin + 1,
+                                ry + row_h,
+                                margin + content_w - 1,
+                                ry + row_h,
+                                "#1B2A3A",
+                                1,
+                            )
+                        )
+                y += table_h + 12
+            note = str(section.get("note") or "").strip()
+            if note:
+                for line in wrap("注：" + note, note_font, content_w - 10):
+                    add_text(margin + 4, y, line, note_font, muted)
+                    y += 23
+                y += 4
+            y += 4
+        else:
+            for line in section.get("lines") or section.get("items") or []:
+                for wrapped in wrap(str(line), body_font, content_w):
+                    add_text(margin, y, wrapped, body_font, body)
+                    y += 28
+                y += 6
+            y += 4
+        y += 12
+
+    footer_top = y + 8
+    height = footer_top + 96
+    canvas = _card_canvas(width, height, alpha=242)
+    if canvas is None:
+        return None
+    draw = ImageDraw.Draw(canvas)
+    for op in ops:
+        if op[0] == "text":
+            _, x, y0, value, font, fill = op
+            draw.text((x, y0), value, font=font, fill=fill)
+        elif op[0] == "rect":
+            _, x1, y1, x2, y2, fill, outline, radius, outline_width = op
+            draw.rounded_rectangle(
+                (x1, y1, x2, y2),
+                radius=radius,
+                fill=fill,
+                outline=outline,
+                width=outline_width,
+            )
+        elif op[0] == "line":
+            _, x1, y1, x2, y2, fill, line_width = op
+            draw.line((x1, y1, x2, y2), fill=fill, width=line_width)
+    draw.line(
+        (margin, footer_top, width - margin, footer_top), fill=border, width=1
+    )
+    updated = str(view.get("updated_at") or "").strip()
+    source_text = "数据来源：STALZONE 官方 Steam 公告"
+    if updated:
+        source_text += f"｜整理日期 {updated}｜以游戏内实际版本为准"
+    draw.text(
+        (margin, footer_top + 16), source_text, font=footer_font, fill=muted
+    )
+    _draw_signature(
+        draw,
+        width,
+        height - 62,
+        font_path,
+        footer_font,
+        right_margin=margin,
+        max_bottom=height,
+        more_tip=False,
+    )
+    draw.text(
+        (margin, height - 34), MORE_FEATURES_TIP, font=footer_font, fill=faint
+    )
+    out_dir = Path(tempfile.gettempdir()) / "astrbot_plugin_stalzone"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    _remove_old_files(out_dir)
+    key = str(view.get("key") or "effect")
+    target = (
+        out_dir
+        / f"sz_effect_{key}_{int(time.time() * 1000)}_{uuid.uuid4().hex[:6]}.png"
+    )
+    try:
+        canvas.convert("RGB").save(target, "PNG", compress_level=1)
+    except OSError:
+        return None
+    return target
+
+
 def render_roadmap_card(
     view: dict[str, Any] | None,
     *,
@@ -4545,9 +4853,9 @@ def render_help_card(
         (
             "其他",
             "MORE",
-            "/sz 千里眼 · /sz 军械库 · /sz 估价 · /sz 候选",
+            "/sz 效果 · /sz 千里眼 · /sz 军械库 · /sz 估价",
             [
-                "赛季活动时间轴、军械库收购、神器估价、候选续接（/sz 1）",
+                "负面效果公式（流血/中毒/燃烧/压制）、赛季活动、军械库、估价",
                 "名称管理：起别名 / 改名 / 别名列表（管理员/群管）",
             ],
             "#8FA2B8",

@@ -2618,6 +2618,46 @@ class MainSmokeTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(str(emitted[0][1]).endswith(".png"))
         self.assertIn("sz_roadmap_", Path(emitted[0][1]).name)
 
+    async def test_effect_command_and_usage(self):
+        class ImageEvent(FakeEvent):
+            @staticmethod
+            def image_result(path):
+                return ("image", str(path))
+
+        plugin = self.make_plugin()
+        reply = await plugin._handle_effect("流血")
+        self.assertEqual(reply.sub, "effect")
+        self.assertEqual(reply.effect_view["key"], "bleeding")
+        self.assertIn("武器伤害", reply.text)
+        self.assertIn("1500", reply.text)
+
+        english = []
+        async for item in plugin.sz(FakeEvent("/sz effect poisoning")):
+            english.append(item[1])
+        poison_text = chr(10).join(english)
+        self.assertIn("中毒", poison_text)
+        self.assertIn("化学伤害", poison_text)
+
+        usage = await collect(plugin, "/sz 效果")
+        self.assertIn("用法：/sz 效果", usage)
+        self.assertIn("目前记录 4 种可查效果", usage)
+        for name in ("流血", "中毒", "燃烧", "压制"):
+            self.assertIn(name, usage)
+        self.assertIn("示例：", usage)
+
+        unknown = await collect(plugin, "/sz 效果 不存在")
+        self.assertIn("未找到效果", unknown)
+        self.assertIn("流血", unknown)
+        self.assertIn("suppression", unknown)
+
+        plugin.config["render_mode"] = "image"
+        emitted = [
+            item async for item in plugin.sz(ImageEvent("/sz 效果 燃烧"))
+        ]
+        self.assertEqual(len(emitted), 1)
+        self.assertEqual(emitted[0][0], "image")
+        self.assertIn("sz_effect_burning_", Path(emitted[0][1]).name)
+
     async def test_arsenal_command_uses_snapshot(self):
         plugin = self.make_plugin()
         for command in ("/sz 军械库", "/sz arsenal", "/sz 阿森纳"):
